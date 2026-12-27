@@ -1,6 +1,6 @@
 // Runs the user's Python with Pyodide, away from the page.
-// The server gives this file its own security policy (visualizer/headers.py),
-// which stops the code in here from reaching anything but Pyodide's own files.
+// It runs under its own security policy (visualizer/headers.py, or boxed.js where
+// there is no server), which stops the code in here from reaching anything but Pyodide's own files.
 
 let python = null;
 let runJson = null;

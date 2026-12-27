@@ -1,6 +1,6 @@
 // Wires the page together and holds its state.
 
-import { loadSnippet, saveSnippet } from "./api.js";
+import { hasShared, loadShared, shareLink } from "./api.js";
 import { Assistant } from "./assistant.js";
 import { checkOutput, describeCheck } from "./check.js";
 import { CostPanel } from "./cost.js";
@@ -18,16 +18,19 @@ import { show } from "./value.js";
 const $ = (id) => document.getElementById(id);
 const DRAFT = "draft"; // the visitor's own code
 const EDITED = "edited"; // a ready-made or shared program they've changed
+const SHARED = "shared"; // from a link, until they change it
 const STARTER = "# Write or paste your Python here, then press Run.\n\n";
 
+// Every site at name.github.io shares one store, so there our names get a prefix.
+const prefix = document.documentElement.dataset.store ?? "";
 const store = {
-  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage is blocked */ } },
+  get(key) { try { return localStorage.getItem(prefix + key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(prefix + key, value); } catch { /* storage is blocked */ } },
 };
 
 const state = {
   trace: null,
-  source: "", // the id of the example or shared program that's open, or DRAFT or EDITED
+  source: "", // the id of the example that's open, or DRAFT, EDITED or SHARED
   running: false,
   typed: { inputs: [], ended: false, seed: 0 }, // answers given to input() in this run
   pythonReady: false,
@@ -314,13 +317,13 @@ function openSaved(source, { focus = false } = {}) {
   } else run();
 }
 
-async function openShared(id) {
+async function openShared() {
   try {
-    const snippet = await loadSnippet(id);
+    const snippet = await loadShared();
     state.sharedTitle = snippet.title;
     document.title = `${snippet.title || "Shared code"} - Code Visualiser`;
     // Someone else wrote this, so it waits for the visitor to press Run.
-    open({ source: id, code: snippet.code, expected: snippet.expected });
+    open({ source: SHARED, code: snippet.code, expected: snippet.expected });
     canvas.clear("This code was shared with you. Press Run to watch it.");
   } catch (error) {
     openExample("binary-search");
@@ -382,16 +385,15 @@ async function shareAction() {
   $("share-create").disabled = true;
   status.textContent = "Creating link…";
   try {
-    const { id } = await saveSnippet({
+    link.value = await shareLink({
       title: $("snippet-title").value.trim(),
       code: editor.code,
       expected: $("expected").value,
     });
-    link.value = `${location.origin}/?s=${id}`;
     $("share-before").hidden = true;
     $("share-after").hidden = false;
     $("share-create").textContent = "Copy link";
-    status.textContent = "";
+    status.textContent = link.value.length > 2000 ? "This is a long link. Some chat apps cut long links short." : "";
     link.select();
   } catch (error) {
     status.textContent = error.message;
@@ -416,7 +418,7 @@ $("speed").addEventListener("change", (event) => {
 
 $("example").addEventListener("change", (event) => {
   const id = event.target.value;
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", location.pathname); // this isn't the shared code any more
   state.notice = "";
   if (id === DRAFT || id === EDITED) openSaved(id, { focus: true });
   else if (EXAMPLES.some((e) => e.id === id)) openExample(id);
@@ -500,8 +502,9 @@ new ResizeObserver(() => {
 
 updateControls();
 showOutput("");
-const shared = new URLSearchParams(location.search).get("s");
-if (shared) openShared(shared);
+// Opening a shared link in a tab that's already here only changes the part after #.
+addEventListener("hashchange", () => { if (hasShared()) location.reload(); });
+if (hasShared()) openShared();
 else {
   const last = store.get("last") ?? (store.get(DRAFT) ? DRAFT : "");
   if ([DRAFT, EDITED].includes(last) && store.get(last)) openSaved(last);

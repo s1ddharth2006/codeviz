@@ -2,6 +2,8 @@
 
 Paste your own Python, watch it run line by line, and see exactly where it goes wrong.
 
+**[Try it in your browser](https://s1ddharth2006.github.io/codeviz/)**. There's nothing to install.
+
 ![A breadth-first search moving through a graph](docs/demo.gif)
 
 - Step forwards and backwards, play, or drag the timeline
@@ -82,7 +84,7 @@ unusual loops, several functions that call each other, and code that relies on a
 ```powershell
 pip install -r requirements-dev.txt
 python manage.py test
-node --test tests/js/logic.test.mjs tests/js/pictures.test.mjs tests/js/typing.test.mjs tests/js/cost.test.mjs
+node --test tests/js/logic.test.mjs tests/js/pictures.test.mjs tests/js/typing.test.mjs tests/js/cost.test.mjs tests/js/link.test.mjs
 ```
 
 The JavaScript tests run the real tracer, so `python` must be on your PATH (or set `PYTHON`).
@@ -98,9 +100,15 @@ The JavaScript tests run the real tracer, so `python` must be on your PATH (or s
 
 ## Design decisions
 
-**Your code never runs on the server.** It runs in the visitor's browser. The worker also has its own
+**Your code never runs on a server.** It runs in the visitor's browser. The worker also has its own
 security policy (`visualizer/headers.py`) that only allows Pyodide's files, so code from a shared link
 can't call this site or send data anywhere. Shared code waits for you to press Run.
+
+**The same protection without a server.** GitHub Pages can't send security headers, so there the worker
+starts inside a sandboxed frame that carries the policy itself (`static/js/boxed.js`). The frame has no
+origin, which also keeps the code away from anything saved by other sites at the same `github.io` address.
+It's one pixel and not hidden, because browsers give hidden frames low priority and programs ran three
+times slower.
 
 **Record first, then play.** The program runs once and every step is saved, which is what makes stepping
 backwards and scrubbing possible. The first 2,000 steps are recorded, up to 120 items per collection and
@@ -137,6 +145,23 @@ colours adjusted so they're readable on both backgrounds.
 **The timeline is a ruler.** The line above the ticks is the call depth, so recursion has a visible shape.
 
 ## Putting it online
+
+There are two ways, from the same code.
+
+| | GitHub Pages | With Django |
+|---|---|---|
+| Needs | Nothing but the repository | A server that runs Python, and a database |
+| A shared link | Holds the code itself, so it's longer but never expires | Holds an ID, and the code is in the database |
+
+### GitHub Pages
+
+`python manage.py build_site` makes a `site` folder of plain files that works at any address. You don't need
+to run it yourself: `.github/workflows/pages.yml` runs the tests, builds the site and publishes it whenever
+`main` changes. If a test fails, the live site stays as it was.
+
+In a copy of this repository, first go to **Settings > Pages** and set **Source** to **GitHub Actions**.
+
+### With Django
 
 Set `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, and leave `DJANGO_DEBUG` out. Then:
 

@@ -1,5 +1,7 @@
 // Talks to the worker: starts it, sends code, and stops it if it hangs.
 
+import { startWorker } from "./boxed.js";
+
 const RUN_LIMIT = 10_000; // once the code itself is running
 const PACKAGE_LIMIT = 120_000; // to download what it imports
 
@@ -19,7 +21,7 @@ export class Runner {
   start() {
     this.worker?.terminate();
     this.ready = new Promise((resolve) => { this.markReady = resolve; });
-    const worker = new Worker(this.workerUrl, { type: "module" });
+    const worker = startWorker(this.workerUrl);
     this.worker = worker;
     worker.onmessage = ({ data }) => this.receive(data);
     worker.onerror = (event) => {

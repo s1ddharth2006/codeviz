@@ -1,6 +1,6 @@
 // Works out suggestions with Jedi, in a second copy of Python. It's separate from
 // worker.js so that suggestions never wait for a program that's running.
-// The server gives this file the same strict security policy as worker.js.
+// It runs under the same strict security policy as worker.js.
 
 let python = null;
 let complete = null;

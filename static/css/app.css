@@ -355,3 +355,7 @@ li.CodeMirror-hint-active .suggest-kind { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Where Python runs on GitHub Pages (js/boxed.js). It has to count as visible:
+   browsers give a hidden frame low priority, and programs took three times as long. */
+.python-frame { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }

@@ -1,8 +1,11 @@
 {% load static %}<!doctype html>
-<html lang="en-GB">
+<html lang="en-GB"{% if site_policy %} data-store="codeviz:"{% endif %}>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% if site_policy %}  {# Built by build_site for a host that can't send headers. #}
+  <meta http-equiv="Content-Security-Policy" content="{{ site_policy }}">
+  <meta name="referrer" content="same-origin">
+{% endif %}  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Code Visualiser</title>
   <meta name="description" content="Paste your own Python, watch it run line by line, and see exactly where it goes wrong.">
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
@@ -44,11 +47,13 @@
   <script defer crossorigin="anonymous"
           src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js"
           integrity="sha384-xR88kf2b8M3o5d6ggk7esxOrWIOpcbo46xvxry4lyanM4R2V7ZMwCgrEwNOfsQt0"></script>
-  <script type="module" src="{% static 'js/main.js' %}"></script>
+{% for name in modules %}  <link rel="modulepreload" href="{% static name %}">
+{% endfor %}  <script type="module" src="{% static 'js/main.js' %}"></script>
 </head>
-<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}">
+<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
+{% else %}>
   {% csrf_token %}
-
+{% endif %}
   {# Icons from Lucide 1.96.0 (ISC licence). #}
   <svg hidden>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
@@ -180,7 +185,7 @@
   <dialog class="dialog" id="share-dialog" aria-labelledby="share-title">
     <form method="dialog" id="share-form">
       <h2 id="share-title">Share this code</h2>
-      <p>Anyone with the link can read it.</p>
+      <p>{% if site_policy %}The code is kept in the link itself, so anyone with the link can read it.{% else %}Anyone with the link can read it.{% endif %}</p>
       <div id="share-before">
         <label for="snippet-title">Title (optional)</label>
         <input type="text" id="snippet-title" class="input" maxlength="120" autocomplete="off">

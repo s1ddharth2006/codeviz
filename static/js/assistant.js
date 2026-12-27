@@ -1,5 +1,7 @@
 // Asks completer.js for suggestions.
 
+import { startWorker } from "./boxed.js";
+
 export class Assistant {
   constructor({ workerUrl, sourceUrl, pyodideUrl }) {
     Object.assign(this, { workerUrl, sourceUrl, pyodideUrl });
@@ -14,7 +16,7 @@ export class Assistant {
     this.state = "loading";
     this.ready = new Promise((resolve) => { this.settle = resolve; });
     const finish = (state) => { this.state = state; this.settle(state === "ready"); };
-    this.worker = new Worker(this.workerUrl, { type: "module" });
+    this.worker = startWorker(this.workerUrl);
     this.worker.onerror = (event) => { event.preventDefault(); finish("failed"); };
     this.worker.onmessage = ({ data }) => {
       if (data.type === "answer") {
