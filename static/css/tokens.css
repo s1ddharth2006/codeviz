@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light;
+
+  /* Colour. One accent: if something is orange, it's happening now. */
+  --bg: #F4F1EA;
+  --surface: #FBF9F4;
+  --ink: #1C1B19;
+  --muted: #6B665E;
+  --line: #DDD8CD;
+  --accent: #C2410C;
+  --ok: #2F6B4F;
+
+  /* Built from the colours above */
+  --on-accent: #FBF9F4;
+  --accent-wash: color-mix(in srgb, var(--accent) 11%, transparent);
+  --edge: color-mix(in srgb, var(--muted) 78%, var(--surface));
+
+  /* Type */
+  --sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+  --t12: 0.75rem;
+  --t14: 0.875rem;
+  --t16: 1rem;
+  --t24: 1.5rem;
+  --t40: 2.5rem;
+
+  /* Space */
+  --s4: 4px;
+  --s8: 8px;
+  --s12: 12px;
+  --s16: 16px;
+  --s24: 24px;
+  --s40: 40px;
+
+  --radius: 6px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141412;
+  --surface: #1C1C19;
+  --ink: #ECE8DF;
+  --muted: #9C968B;
+  --line: #32312C;
+  --accent: #FF7A45;
+  --ok: #6FBF95;
+  --on-accent: #141412;
+}
+
+/* Code colours, after One Dark and Ayu. Where an original was too faint to read
+   easily on these backgrounds (contrast below 4.5 to 1), it's been adjusted. */
+[data-code="one"] {
+  --code-text: #383A42; --code-keyword: #A626A4; --code-function: #2968F0; --code-string: #3E7D3E;
+  --code-number: #986801; --code-type: #8F5A00; --code-self: #D42F20; --code-builtin: #0179AC; --code-comment: #707179;
+}
+[data-code="one"][data-theme="dark"] {
+  --code-text: #ABB2BF; --code-keyword: #C678DD; --code-function: #61AFEF; --code-string: #98C379;
+  --code-number: #D19A66; --code-type: #E5C07B; --code-self: #E06C75; --code-builtin: #56B6C2; --code-comment: #818690;
+}
+[data-code="ayu"] {
+  --code-text: #5C6166; --code-keyword: #B95005; --code-function: #9D620B; --code-string: #5B7A00;
+  --code-number: #8B57BE; --code-type: #1776BA; --code-self: #267995; --code-builtin: #C2413F; --code-comment: #6B727B;
+}
+[data-code="ayu"][data-theme="dark"] {
+  --code-text: #BFBDB6; --code-keyword: #FF8F40; --code-function: #FFB454; --code-string: #AAD94C;
+  --code-number: #D2A6FF; --code-type: #59C2FF; --code-self: #39BAE6; --code-builtin: #F07178; --code-comment: #7F878F;
+}

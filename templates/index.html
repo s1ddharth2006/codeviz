@@ -1,0 +1,202 @@
+{% load static %}<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Code Visualiser</title>
+  <meta name="description" content="Paste your own Python, watch it run line by line, and see exactly where it goes wrong.">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <script src="{% static 'js/theme.js' %}"></script>
+
+  <link rel="stylesheet" crossorigin="anonymous"
+        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/schibsted-grotesk@6.0.1/index.css"
+        integrity="sha384-HmSCY+3rcCX7kOqkp007hruzaKXQBp68WmygFikB3XFM99kJgTdeW8+l9UA1oT/v">
+  <link rel="stylesheet" crossorigin="anonymous"
+        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@6.0.1/index.css"
+        integrity="sha384-AH06adl75+m8W8e9JcKUhPewCvojG/c58mbbY1rOHAwkJmFB+by9nXRPOoPHZcWL">
+  <link rel="stylesheet" crossorigin="anonymous"
+        href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.css"
+        integrity="sha384-bsaAhvdduZPAwUb7RRLRvDgtEtOsggrgjkr/EjPO1i/vdoi+DmdLaG79UOt6M5hD">
+  <link rel="stylesheet" crossorigin="anonymous"
+        href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/hint/show-hint.css"
+        integrity="sha384-kRjsHewXHC/tDWR5ARIYrr4L9IxbrrwQK6SDeJhyeC1zxtq7P9RYvyBp/H8lah6U">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.js"
+          integrity="sha384-YbR2n4zUtdAz2YuqQsJFpjrgTl5SPEm0NG+y8/y3R63tAWTA3O7TOyIWyYYcqUqU"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/python/python.js"
+          integrity="sha384-HcVkwdWB4VAA451RvHXtgHgKx0HvmXKY5p1sOBHIK1IpkZJ4CnOzGULahXqEzcGX"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/edit/matchbrackets.js"
+          integrity="sha384-BR0XTjTC3KMLHwZITuYVfySwKtsCtaKjnWj5Rk0rSQRWxnq1kO82+K8EKFmw/sW5"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/edit/closebrackets.js"
+          integrity="sha384-pF/JiVjqZ1pMXmw6/3YCvu7PgYNcVJTxusZ7AuvTvSFR9iw74b85dWF5WYXeQ5t5"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/hint/show-hint.js"
+          integrity="sha384-hgYcouq6Guwa7Sq//tR+C0EUWtpH99eqSERq/pRCZhI/PFlxofIegzbImONYC8S1"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"
+          integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f"></script>
+  <script defer crossorigin="anonymous"
+          src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js"
+          integrity="sha384-xR88kf2b8M3o5d6ggk7esxOrWIOpcbo46xvxry4lyanM4R2V7ZMwCgrEwNOfsQt0"></script>
+  <script type="module" src="{% static 'js/main.js' %}"></script>
+</head>
+<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}">
+  {% csrf_token %}
+
+  {# Icons from Lucide 1.96.0 (ISC licence). #}
+  <svg hidden>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+    <symbol id="i-first" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></symbol>
+    <symbol id="i-last" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  </svg>
+
+  <header class="bar">
+    <h1 class="name">Code Visualiser</h1>
+    <div class="bar-tools">
+      <label class="field-inline" for="example">Program</label>
+      <select id="example" class="select"></select>
+      <button type="button" class="button" id="share">Share</button>
+      <button type="button" class="button button-icon" id="theme" aria-label="Switch to dark theme">
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <button type="button" class="button button-main" id="run" title="Ctrl+Enter" disabled>Run</button>
+    </div>
+  </header>
+
+  <main class="work">
+    <section class="panel panel-code" aria-labelledby="code-title">
+      <div class="panel-head">
+        <h2 id="code-title">Code</h2>
+        <p class="panel-note" id="code-note" role="status"></p>
+        <label class="sr-only" for="colours">Code colours</label>
+        <select id="colours" class="select select-small">
+          <option value="one">One Dark</option>
+          <option value="ayu">Ayu</option>
+        </select>
+      </div>
+      <div class="editor" id="editor"></div>
+      <details class="cost" id="cost" hidden>
+        <summary>
+          <span>Time <b id="cost-time"></b></span>
+          <span>Space <b id="cost-space"></b></span>
+          <span class="cost-tag" id="cost-tag"></span>
+        </summary>
+        <div class="cost-more" id="cost-more"></div>
+      </details>
+      <p class="sr-only" id="editor-help" tabindex="-1">Press Tab to indent, and Control and Space for suggestions. To leave the editor, press Escape, then Tab.</p>
+    </section>
+
+    <section class="panel panel-data" aria-labelledby="data-title">
+      <div class="panel-head">
+        <h2 id="data-title">Data</h2>
+        <p class="panel-note mono" id="now"></p>
+      </div>
+      <div class="canvas" id="canvas" tabindex="0" role="group" aria-labelledby="data-title"></div>
+      <div class="loading" id="loading" role="status">
+        <p class="loading-title" id="loading-title">Starting Python…</p>
+        <ol class="stages" id="stages">
+          <li data-stage="download">Downloading Python</li>
+          <li data-stage="start">Setting it up in your browser</li>
+          <li data-stage="tracer">Loading the step recorder</li>
+        </ol>
+        <button type="button" class="button" id="retry" hidden>Try again</button>
+      </div>
+    </section>
+
+    <section class="panel panel-stack" aria-labelledby="stack-title">
+      <div class="panel-head"><h2 id="stack-title">Call stack</h2></div>
+      <div class="scroll" tabindex="0" role="group" aria-labelledby="stack-title"><ol class="stack" id="stack"></ol></div>
+    </section>
+
+    <section class="panel panel-output" aria-labelledby="output-title">
+      <div class="panel-head"><h2 id="output-title">Output</h2></div>
+      <div class="scroll" tabindex="0" role="group" aria-labelledby="output-title">
+        <pre class="output" id="output"></pre>
+        <form class="ask" id="ask" hidden>
+          <label id="ask-label" for="ask-text"></label>
+          <div class="ask-row">
+            <input type="text" class="input mono" id="ask-text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="submit" class="button">Enter</button>
+          </div>
+          <button type="button" class="link" id="ask-end">No more input</button>
+        </form>
+        <p class="note" id="skipped" hidden></p>
+        <div class="problem" id="problem" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div>
+            <p class="problem-title" id="problem-title"></p>
+            <p id="problem-text"></p>
+            <button type="button" class="link" id="problem-go"></button>
+          </div>
+        </div>
+      </div>
+      <div class="check">
+        <label for="expected">Expected output</label>
+        <textarea id="expected" class="mono" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Type what it should print"></textarea>
+        <p class="verdict" id="verdict" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <section class="player" aria-label="Playback">
+    <div class="player-buttons">
+      <button type="button" class="button button-icon" id="first" aria-label="First step" title="First step (Home)" disabled><svg class="icon" aria-hidden="true"><use href="#i-first"/></svg></button>
+      <button type="button" class="button button-icon" id="back" aria-label="Step back" title="Step back (Left arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <button type="button" class="button button-icon button-play" id="play" aria-label="Play" title="Play (Space)" disabled>
+        <svg class="icon" aria-hidden="true"><use id="play-icon" href="#i-play"/></svg>
+      </button>
+      <button type="button" class="button button-icon" id="forward" aria-label="Step forward" title="Step forward (Right arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+      <button type="button" class="button button-icon" id="last" aria-label="Last step" title="Last step (End)" disabled><svg class="icon" aria-hidden="true"><use href="#i-last"/></svg></button>
+    </div>
+    <div class="timeline" id="timeline">
+      <svg class="timeline-scale" id="scale" aria-hidden="true"></svg>
+      <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Step" disabled>
+    </div>
+    <p class="counter"><span class="counter-word">Step </span><span id="counter">0 / 0</span></p>
+    <label class="sr-only" for="speed">Speed</label>
+    <select id="speed" class="select">
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option>
+      <option value="2">2x</option>
+      <option value="4">4x</option>
+    </select>
+  </section>
+
+  <dialog class="dialog" id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog" id="share-form">
+      <h2 id="share-title">Share this code</h2>
+      <p>Anyone with the link can read it.</p>
+      <div id="share-before">
+        <label for="snippet-title">Title (optional)</label>
+        <input type="text" id="snippet-title" class="input" maxlength="120" autocomplete="off">
+      </div>
+      <div id="share-after" hidden>
+        <label for="share-link">Link</label>
+        <input type="text" id="share-link" class="input mono" readonly>
+      </div>
+      <p class="dialog-status" id="share-status" role="status"></p>
+      <div class="dialog-buttons">
+        <button type="submit" class="button" value="close" formnovalidate>Close</button>
+        <button type="button" class="button button-main" id="share-create">Create link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript><p class="noscript">Code Visualiser runs Python in your browser, so it needs JavaScript turned on.</p></noscript>
+</body>
+</html>
