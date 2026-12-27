@@ -1,67 +1,154 @@
+/* Shapes, type and colour. The app is a studio for playing back code: panels float
+   over the page, values are pads, calls are clips, and only what's happening now
+   gives off light. The drawing area has a dot every 24 pixels, and the pads sit
+   between them: SQUARE in js/render/dom.js. */
+
 :root {
-  color-scheme: light;
-
-  /* Colour. One accent: if something is orange, it's happening now. */
-  --bg: #F4F1EA;
-  --surface: #FBF9F4;
-  --ink: #1C1B19;
-  --muted: #6B665E;
-  --line: #DDD8CD;
-  --accent: #C2410C;
-  --ok: #2F6B4F;
-
-  /* Built from the colours above */
-  --on-accent: #FBF9F4;
+  /* Built from the theme's own colours, below */
   --accent-wash: color-mix(in srgb, var(--accent) 11%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  --shade: color-mix(in srgb, var(--ink) 6%, var(--bg));
   --edge: color-mix(in srgb, var(--muted) 78%, var(--surface));
+  --pad: color-mix(in srgb, var(--ink) var(--raise), var(--surface)); /* anything raised off a panel */
+  --pad-up: color-mix(in srgb, var(--ink) calc(var(--raise) * 1.7), var(--surface));
+  --lit: linear-gradient(color-mix(in srgb, #fff var(--sheen), var(--accent)), var(--accent)); /* a pad or button giving off light */
+  --dot: color-mix(in srgb, var(--ink) 13%, transparent);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 6px 26px -4px color-mix(in srgb, var(--accent) 60%, transparent);
 
-  /* Type */
-  --sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
-  --mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+  /* Type. --words is for people, and --code for anything Python would recognise. */
+  --words: "Urbanist Variable", system-ui, sans-serif;
+  --code: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
   --t12: 0.75rem;
   --t14: 0.875rem;
   --t16: 1rem;
-  --t24: 1.5rem;
-  --t40: 2.5rem;
+  --t20: 1.25rem;
+  --t28: 1.75rem;
+  --t44: 2.75rem;
 
-  /* Space */
-  --s4: 4px;
-  --s8: 8px;
-  --s12: 12px;
-  --s16: 16px;
-  --s24: 24px;
-  --s40: 40px;
+  --square: 24px;
+  --radius: 11px;
+  --round: 20px; /* a panel */
+  --gap: 10px; /* between panels */
 
-  --radius: 6px;
+  /* Movement. js/motion.js has the timings for the pictures. */
+  --quick: 140ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-[data-theme="dark"] {
+/* --- Themes ---
+   One palette runs through all of them: cyan for what's happening now, lime for
+   what came out right, red for errors, and lavender and deeper limes for a
+   program's functions (--f1 to --f4, on the run strip and the call stack). The dark
+   themes use it as it is, on one near-black. The light ones keep their own paper,
+   and use deeper shades of the same hues, which can be read on it.
+
+   What's left to each theme is its code colours. They start from its own palette,
+   and one too faint to read easily is the nearest shade that isn't.
+   tests/js/themes.test.mjs checks the contrast of everything, and that the function
+   colours stay apart for colour-blind readers.
+   To add a theme, add it to one of the two lists here, give it a block of its own, and
+   add a line in js/themes.js. Keep the dark ones last: :root is the light fallback. */
+
+:root,
+[data-theme="graph-pad"],
+[data-theme="one-light"],
+[data-theme="github-light"],
+[data-theme="ayu-light"],
+[data-theme="solarized-light"],
+[data-theme="catppuccin-latte"],
+[data-theme="rose-pine-dawn"] {
+  color-scheme: light;
+  --ink: #101213; --muted: #646667;
+  --accent: #056F90; --on-accent: #FFFFFF; --ok: #606D02; --bad: #CE032B;
+  --f1: #765CD0; --f2: #6F7D07; --f3: #33017A; --f4: #383F02; --on-f: #FFFFFF;
+  --panel: var(--surface); --hair: rgb(16 18 19 / 0.1); --well: color-mix(in srgb, var(--ink) 4%, var(--surface)); --raise: 4.5%; --sheen: 4%;
+  --lift: 0 1px 2px rgb(16 18 19 / 0.06), 0 14px 34px -18px rgb(16 18 19 / 0.28);
+  --float: 0 2px 6px rgb(16 18 19 / 0.08), 0 28px 70px -18px rgb(16 18 19 / 0.38);
+  --ambient: 0.75; --whiter: 88%; /* daylight, with a hint of the function's colour */
+  --key: linear-gradient(#fff, color-mix(in srgb, var(--ink) 4%, var(--surface))); /* a pad with a value on it */
+  --key-edge: 0 0 0 1px rgb(16 18 19 / 0.08), 0 2px 4px rgb(16 18 19 / 0.14);
+}
+
+:root, [data-theme="graph-pad"] {
+  --bg: #E4EDD6; --surface: #F8FBF2; --line: #C5D4B2; --rule: #CDDDB9;
+  --code-text: #14213D; --code-keyword: #2540D9; --code-function: #8B1E8F; --code-string: #137539; --code-number: #AC4406;
+  --code-type: #8A5A00; --code-self: #B0124E; --code-builtin: #00707F; --code-comment: #5B6856;
+}
+
+[data-theme="one-light"] {
+  --bg: #EBEBEE; --surface: #FAFAFA; --line: #D3D4DA; --rule: #DEDFE4;
+  --code-text: #383A42; --code-keyword: #A626A4; --code-function: #295ED6; --code-string: #237725; --code-number: #8A5F06;
+  --code-type: #8B5E04; --code-self: #BF322A; --code-builtin: #086E9C; --code-comment: #656770;
+}
+
+[data-theme="github-light"] {
+  --bg: #F6F8FA; --surface: #FFFFFF; --line: #D1D9E0; --rule: #E4E9EE;
+  --code-text: #1F2328; --code-keyword: #CE202D; --code-function: #7D4BD9; --code-string: #0A3069; --code-number: #0550AE;
+  --code-type: #953800; --code-self: #953800; --code-builtin: #0550AE; --code-comment: #59636E;
+}
+
+[data-theme="ayu-light"] {
+  --bg: #F3F4F5; --surface: #FCFCFC; --line: #DEE1E4; --rule: #E4E6E9;
+  --code-text: #5C6166; --code-keyword: #AF4B03; --code-function: #955B02; --code-string: #557205; --code-number: #8450B6;
+  --code-type: #016CB0; --code-self: #1B718C; --code-builtin: #BB3A39; --code-comment: #636A73;
+}
+
+[data-theme="solarized-light"] {
+  --bg: #EEE8D5; --surface: #FDF6E3; --line: #DAD3BD; --rule: #E0D9C3;
+  --code-text: #52686F; --code-keyword: #5C6A04; --code-function: #0369A6; --code-string: #04716A; --code-number: #BE1C70;
+  --code-type: #7F6005; --code-self: #595DAE; --code-builtin: #B53C00; --code-comment: #5A6767;
+}
+
+[data-theme="catppuccin-latte"] {
+  --bg: #E6E9EF; --surface: #EFF1F5; --line: #CCD0DA; --rule: #D8DCE4;
+  --code-text: #4C4F69; --code-keyword: #802DE5; --code-function: #0A55E3; --code-string: #1C7101; --code-number: #A93F02;
+  --code-type: #8B5607; --code-self: #C30333; --code-builtin: #016D73; --code-comment: #5D6073;
+}
+
+[data-theme="rose-pine-dawn"] {
+  --bg: #FAF4ED; --surface: #FFFAF3; --line: #DFDAD9; --rule: #EDE6E0;
+  --code-text: #575279; --code-keyword: #286983; --code-function: #A1514F; --code-string: #925C08; --code-number: #9E4F66;
+  --code-type: #32717C; --code-self: #755F8C; --code-builtin: #9E4F66; --code-comment: #6B6677;
+}
+
+[data-theme="chalkboard"],
+[data-theme="one-dark"],
+[data-theme="leetcode-dark"],
+[data-theme="github-dark"],
+[data-theme="ayu-dark"] {
   color-scheme: dark;
-  --bg: #141412;
-  --surface: #1C1C19;
-  --ink: #ECE8DF;
-  --muted: #9C968B;
-  --line: #32312C;
-  --accent: #FF7A45;
-  --ok: #6FBF95;
-  --on-accent: #141412;
+  --bg: #101213; --surface: #1D1F20; --ink: #FFFFFF; --muted: #999B9C; --line: #333536; --rule: #191B1C;
+  --accent: #1EBEF3; --on-accent: #101213; --ok: #E8FA9B; --bad: #F94F55;
+  --f1: #B8AEFA; --f2: #C9DE5C; --f3: #826DF0; --f4: #809006; --on-f: #101213;
+  --panel: #17191A; --hair: rgb(255 255 255 / 0.075); --well: #0B0C0D; --raise: 9%; --sheen: 24%;
+  --lift: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 18px 44px -20px rgb(0 0 0 / 0.75);
+  --float: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 30px 80px -16px rgb(0 0 0 / 0.85);
+  --ambient: 0.34; --whiter: 0%;
+  --key: linear-gradient(var(--pad-up), var(--pad));
+  --key-edge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 2px 5px rgb(0 0 0 / 0.35);
 }
 
-/* Code colours, after One Dark and Ayu. Where an original was too faint to read
-   easily on these backgrounds (contrast below 4.5 to 1), it's been adjusted. */
-[data-code="one"] {
-  --code-text: #383A42; --code-keyword: #A626A4; --code-function: #2968F0; --code-string: #3E7D3E;
-  --code-number: #986801; --code-type: #8F5A00; --code-self: #D42F20; --code-builtin: #0179AC; --code-comment: #707179;
+[data-theme="chalkboard"] {
+  --code-text: #E8EDDE; --code-keyword: #FF9EC4; --code-function: #8CCBFF; --code-string: #B4E69A; --code-number: #FFB27A;
+  --code-type: #FFE066; --code-self: #CDB4FF; --code-builtin: #7FE0D6; --code-comment: #97ACA0;
 }
-[data-code="one"][data-theme="dark"] {
-  --code-text: #ABB2BF; --code-keyword: #C678DD; --code-function: #61AFEF; --code-string: #98C379;
-  --code-number: #D19A66; --code-type: #E5C07B; --code-self: #E06C75; --code-builtin: #56B6C2; --code-comment: #818690;
+
+[data-theme="one-dark"] {
+  --code-text: #ABB2BF; --code-keyword: #D384EA; --code-function: #61AFEF; --code-string: #98C379; --code-number: #D19A66;
+  --code-type: #E5C07B; --code-self: #F57F87; --code-builtin: #56B6C2; --code-comment: #9EA4AE;
 }
-[data-code="ayu"] {
-  --code-text: #5C6166; --code-keyword: #B95005; --code-function: #9D620B; --code-string: #5B7A00;
-  --code-number: #8B57BE; --code-type: #1776BA; --code-self: #267995; --code-builtin: #C2413F; --code-comment: #6B727B;
+
+[data-theme="leetcode-dark"] {
+  --code-text: #D4D4D4; --code-keyword: #64A7DF; --code-function: #DCDCAA; --code-string: #CE9178; --code-number: #B5CEA8;
+  --code-type: #4EC9B0; --code-self: #9CDCFE; --code-builtin: #DCDCAA; --code-comment: #7AAB65;
 }
-[data-code="ayu"][data-theme="dark"] {
-  --code-text: #BFBDB6; --code-keyword: #FF8F40; --code-function: #FFB454; --code-string: #AAD94C;
-  --code-number: #D2A6FF; --code-type: #59C2FF; --code-self: #39BAE6; --code-builtin: #F07178; --code-comment: #7F878F;
+
+[data-theme="github-dark"] {
+  --code-text: #E6EDF3; --code-keyword: #FF7B72; --code-function: #D2A8FF; --code-string: #A5D6FF; --code-number: #79C0FF;
+  --code-type: #FFA657; --code-self: #FFA657; --code-builtin: #79C0FF; --code-comment: #9198A1;
+}
+
+[data-theme="ayu-dark"] {
+  --code-text: #BFBDB6; --code-keyword: #FF8F40; --code-function: #FFB454; --code-string: #AAD94C; --code-number: #D2A6FF;
+  --code-type: #59C2FF; --code-self: #39BAE6; --code-builtin: #F07178; --code-comment: #8F98A1;
 }

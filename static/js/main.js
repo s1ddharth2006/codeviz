@@ -2,16 +2,23 @@
 
 import { hasShared, loadShared, shareLink } from "./api.js";
 import { Assistant } from "./assistant.js";
-import { checkOutput, describeCheck } from "./check.js";
-import { CostPanel } from "./cost.js";
+import { functionName } from "./blocks.js";
+import { checkOutput, describeCheck, stepThatPrinted } from "./check.js";
+import { CostPanel, pretty } from "./cost.js";
 import { Editor, icon } from "./editor.js";
 import { EXAMPLES, openingStep } from "./examples.js";
+import { Growth } from "./growthview.js";
 import { beginStep, finishStep, prefersStill, setSpeed } from "./motion.js";
 import { Player } from "./player.js";
+import { Race } from "./raceview.js";
 import { Canvas } from "./render/canvas.js";
+import { el } from "./render/dom.js";
 import { Stack } from "./render/stack.js";
 import { Runner } from "./runner.js";
-import { Timeline } from "./timeline.js";
+import { Strip } from "./strip.js";
+import { Layouts } from "./layouts.js";
+import { Library } from "./library.js";
+import { ThemeMenu } from "./thememenu.js";
 import { buildTrace } from "./trace.js";
 import { show } from "./value.js";
 
@@ -34,8 +41,10 @@ const state = {
   running: false,
   typed: { inputs: [], ended: false, seed: 0 }, // answers given to input() in this run
   pythonReady: false,
+  begun: false, // whether it has been ready before
   last: -1, // the step drawn last
-  notice: "", // stays beside the title until the code changes
+  notice: "", // stays on the code until it changes
+  view: "watch", // or "growth" or "race"
 };
 
 // --- Pieces ---------------------------------------------------------------------
@@ -50,11 +59,12 @@ const editor = new Editor($("editor"), {
   assistant,
   onChange: edited,
   onRun: () => run({ play: true }),
+  onLine: nextVisit,
   onWait: (is) => setNote({ loading: "Loading suggestions…", failed: "Suggestions couldn't load" }[is] ?? ""),
 });
 const canvas = new Canvas($("canvas"));
 const stack = new Stack($("stack"));
-const timeline = new Timeline($("scale"));
+const strip = new Strip($("scale"), $("needle"));
 const cost = new CostPanel($("cost"), { onLine: (line) => editor.showLine(line) });
 const player = new Player({ onStep: drawStep, onState: updateControls });
 const runner = new Runner({
@@ -63,9 +73,15 @@ const runner = new Runner({
     tracer: document.body.dataset.tracer,
     growth: document.body.dataset.growth,
     complexity: document.body.dataset.complexity,
+    grow: document.body.dataset.grow,
   },
   pyodideUrl: document.body.dataset.pyodide,
   onStage: showStage,
+});
+const growth = new Growth($("growth"), runner);
+const race = new Race($("race"), {
+  trace: (code) => runner.run(code),
+  mine: () => (state.source === DRAFT ? editor.code : store.get(DRAFT)),
 });
 
 // --- Drawing a step ---------------------------------------------------------------
@@ -92,16 +108,34 @@ function drawStep(index, animate) {
   editor.setLine(now.line, animate);
   const atCrash = trace.error?.kind === "exception" && index === trace.steps.length - 1;
   editor.setProblem(atCrash ? trace.error : null);
-  showOutput(trace.stdout.slice(0, now.out));
+  showOutput(trace.stdout.slice(0, now.out), step.animate);
   $("now").textContent = atCrash ? trace.error.title : describe(now, index === trace.steps.length - 1);
-  timeline.setIndex(index);
+  strip.setIndex(index, step);
+  $("depth").textContent = now.stack.length + (now.hidden ?? 0);
+  const last = index === trace.steps.length - 1;
+  $("now").dataset.state = atCrash ? "bad" : last && !trace.needs && !trace.error ? "done" : "going";
+  light(index / Math.max(1, trace.steps.length - 1), trace.slots.get(now.stack.at(-1).func) ?? "main");
 }
 
-function showOutput(text) {
-  const output = $("output");
-  output.classList.toggle("is-empty", !text);
-  output.textContent = text || "Nothing printed yet";
+/** The light behind the panels follows the run, in the colour of the function it's in. */
+function light(at, slot) {
+  $("ambient").style.setProperty("--at", at);
+  for (const lamp of $("ambient").children) lamp.classList.toggle("is-on", lamp.classList.contains(`slot-${slot}`));
 }
+
+/** With `animate`, whatever was printed since the last step lights up. */
+function showOutput(text, animate = false) {
+  const output = $("output");
+  const before = output.classList.contains("is-empty") ? "" : output.textContent;
+  if (text && text === before) return;
+  output.classList.toggle("is-empty", !text);
+  if (animate && text.length > before.length && text.startsWith(before)) {
+    output.replaceChildren(before, el("span", "printed", text.slice(before.length)));
+  } else output.textContent = text || "Nothing printed yet";
+  showNewest();
+}
+
+function showNewest() { $("output").parentNode.scrollTop = $("output").parentNode.scrollHeight; }
 
 function updateControls() {
   const { count, index, playing } = player;
@@ -111,7 +145,11 @@ function updateControls() {
   $("play").disabled = $("scrub").disabled = none;
   $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("play").title = playing ? "Pause (Space)" : "Play (Space)";
-  $("play-icon").setAttribute("href", playing ? "#i-pause" : "#i-play");
+  const sign = playing ? "#i-pause" : "#i-play";
+  if ($("play-icon").getAttribute("href") !== sign) {
+    $("play-icon").setAttribute("href", sign);
+    if (!prefersStill()) $("play-icon").parentNode.animate({ transform: ["scale(0.5)", "none"], opacity: [0.2, 1] }, { duration: 180, easing: "ease-out" });
+  }
   $("scrub").max = Math.max(0, count - 1);
   $("scrub").value = index;
   $("scrub").setAttribute("aria-valuetext", none ? "No steps yet" : `Step ${index + 1} of ${count}. ${describe(state.trace.steps[index])}`);
@@ -126,6 +164,7 @@ function updateControls() {
  */
 async function run({ play = false, example = null, resume = false } = {}) {
   if (state.running || !state.pythonReady) return;
+  if (state.view === "growth" && play) { growth.start(editor.code); return; }
   state.running = true;
   player.pause();
   $("run").disabled = true;
@@ -139,7 +178,7 @@ async function run({ play = false, example = null, resume = false } = {}) {
   setNote("");
 
   state.running = false;
-  $("run").textContent = "Run";
+  $("run").textContent = state.view === "growth" ? "Measure" : "Run";
   $("run").disabled = !state.pythonReady;
   if (editor.code !== code) { // it was changed or replaced while running
     setNote("The code changed while it ran. Run it again.");
@@ -151,13 +190,14 @@ async function run({ play = false, example = null, resume = false } = {}) {
   stack.clear();
   editor.clear();
   editor.stale = false;
+  editor.hasRun = true;
   state.last = -1;
   state.trace = buildTrace(result);
   const known = EXAMPLES.find((e) => e.id === state.source);
   if (known) cost.showKnown(known);
   else cost.showGuess(result.cost);
   const { steps, error } = state.trace;
-  timeline.load(state.trace);
+  strip.load(state.trace);
 
   const crashed = error?.kind === "exception";
   let start = 0;
@@ -188,6 +228,7 @@ function edited({ replacedAll }) {
   if (state.trace) {
     player.pause();
     editor.stale = true;
+    editor.hasRun = false;
     editor.setProblem(null);
     $("ask").hidden = true;
     setNote("Changed since the last run");
@@ -201,7 +242,7 @@ function edited({ replacedAll }) {
     store.set("last", state.source);
   }
   save();
-  listExamples();
+  showName();
 }
 
 function save() {
@@ -221,6 +262,7 @@ function showProblem(error) {
   const button = $("problem-go");
   button.hidden = !error.line;
   button.textContent = `Go to line ${error.line}`;
+  showNewest();
 }
 
 /** Ask for the line the program is waiting for, and say if steps were left out. */
@@ -231,6 +273,7 @@ function showAsk(focus) {
   if (wasTyping && !needs) $("play").focus({ preventScroll: true });
   $("skipped").hidden = !skipped || Boolean(error && error.kind === "limit");
   $("skipped").textContent = `The first ${(steps.length - 1).toLocaleString()} steps are shown, then the last one. The ${skipped.toLocaleString()} between them ran but weren't recorded.`;
+  if (error) showNewest();
   if (!needs) return;
   $("ask-label").textContent = needs.prompt.trim() || "Your program is asking for input";
   $("ask-end").hidden = !needs.stream;
@@ -248,6 +291,7 @@ function showVerdict() {
   const verdict = $("verdict");
   verdict.className = "verdict";
   verdict.replaceChildren();
+  $("wrong-go").hidden = true;
   if (!state.trace || state.trace.needs) return;
   const result = checkOutput($("expected").value, state.trace.stdout);
   if (!result) return;
@@ -255,38 +299,113 @@ function showVerdict() {
   const text = document.createElement("span");
   text.textContent = describeCheck(result);
   verdict.append(icon(result.ok ? "check" : "x"), text);
+  state.wrongStep = result.ok ? -1 : stepThatPrinted(state.trace.steps, result.at);
+  $("wrong-go").hidden = state.wrongStep === -1;
+}
+
+// --- Jumping about ------------------------------------------------------------------------
+
+let passing;
+/** A note that goes away by itself. */
+function mention(text) {
+  clearTimeout(passing);
+  setNote(text);
+  passing = setTimeout(() => setNote(""), 2600);
+}
+
+/** Go to the next time a line runs, and round to the first again. */
+function nextVisit(line) {
+  if (state.view !== "watch" || !state.trace?.steps.length || cost.stale) return;
+  const visits = state.trace.steps.flatMap((s, i) => (s.event === "line" && s.line === line ? [i] : []));
+  if (!visits.length) { mention(`Line ${line} never ran`); return; }
+  const next = visits.find((i) => i > player.index) ?? visits[0];
+  player.seek(next);
+  mention(visits.length === 1 ? `Line ${line} ran once` : `Line ${line}: time ${visits.indexOf(next) + 1} of ${visits.length}`);
+}
+
+/** Say what's under the pointer on the run strip. */
+function peek(event) {
+  const { trace } = state;
+  const tip = $("peek");
+  tip.hidden = !event || !trace?.steps.length || event.pointerType === "touch";
+  if (tip.hidden) return;
+  const box = $("scrub").getBoundingClientRect();
+  const last = trace.steps.length - 1;
+  const at = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left - 8) / (box.width - 16))) * last);
+  const step = trace.steps[at];
+  tip.textContent = `Step ${at + 1}: ${functionName(step.stack.at(-1).func)}, line ${step.line}`;
+  tip.style.transform = `translateX(${Math.min(box.width - tip.offsetWidth - 8, Math.max(8, event.clientX - box.left - tip.offsetWidth / 2))}px)`;
+}
+
+// --- The three views ------------------------------------------------------------------------
+
+const VIEWS = ["watch", "growth", "race"];
+
+function setView(view) {
+  if (view === state.view) return;
+  if (state.view === "race") race.close();
+  player.pause();
+  state.view = view;
+  $("work").dataset.view = view;
+  const from = document.querySelector(".view[aria-current]").getBoundingClientRect();
+  for (const button of document.querySelectorAll(".view")) {
+    if (button.dataset.view === view) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+  if (!prefersStill()) {
+    const pill = document.querySelector(".view[aria-current]");
+    const to = pill.getBoundingClientRect();
+    const start = `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})`;
+    pill.animate({ transform: [start, "none"], opacity: [1, 1] }, { duration: 340, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)", pseudoElement: "::before" });
+  }
+  $("run").textContent = view === "growth" ? "Measure" : "Run";
+  history.replaceState(null, "", `${location.pathname}${location.search}${view === "watch" ? "" : `#${view}`}`);
+  if (!state.pythonReady) {
+    growth.say("Starting Python…", "");
+    $("race-result").textContent = "Starting Python…";
+    return;
+  }
+  if (view === "race") race.open();
+  if (view === "growth") growth.open(editor.code);
 }
 
 // --- Choosing code ------------------------------------------------------------------------
 
-function listExamples() {
-  const select = $("example");
-  const custom = Object.assign(document.createElement("optgroup"), { label: "Custom code" });
-  custom.append(new Option("Your code", DRAFT));
-  if (state.source === EDITED || store.get(EDITED)) custom.append(new Option(`${store.get("edited-title") ?? "Example"} (edited)`, EDITED));
-  if (!["", DRAFT, EDITED].includes(state.source) && !EXAMPLES.some((e) => e.id === state.source)) {
-    custom.append(new Option(state.sharedTitle || "Shared code", state.source));
-  }
-  const options = [custom];
-  for (const { id, group, title } of EXAMPLES) {
-    if (options.at(-1)?.label !== group) options.push(Object.assign(document.createElement("optgroup"), { label: group }));
-    options.at(-1).append(new Option(title, id));
-  }
-  select.replaceChildren(...options);
-  select.value = state.source;
+/** What's open, by name. */
+function nameOf(source) {
+  if (source === DRAFT) return "Your code";
+  if (source === EDITED) return `${store.get("edited-title") ?? "Example"} (edited)`;
+  return EXAMPLES.find((e) => e.id === source)?.title ?? (state.sharedTitle || "Shared code");
 }
 
-function open({ source, code, expected }) {
+function showName() {
+  $("program-name").textContent = nameOf(state.source);
+  // What it says about the original may not be true of a changed copy.
+  if (state.source === DRAFT || state.source === EDITED) $("about").hidden = true;
+}
+
+/** Everything the panel of algorithms can open, the visitor's own code first. */
+function choices() {
+  const mine = { group: "Custom code", cost: "" };
+  const own = [{ ...mine, id: DRAFT, title: nameOf(DRAFT), about: "Write or paste any Python. It's kept in this browser." }];
+  if (store.get(EDITED)) own.push({ ...mine, id: EDITED, title: nameOf(EDITED), about: "A program you've changed. The original is still there too." });
+  if (state.source === SHARED) own.push({ ...mine, id: SHARED, title: nameOf(SHARED), about: "From the link you opened." });
+  return [...own, ...EXAMPLES.map(({ id, title, group, about, time }) => ({ id, title, group, about, cost: pretty(time.match(/O\((?:[^()]|\([^()]*\))*\)/)[0]) }))];
+}
+
+function open({ source, code, expected, about = "" }) {
+  $("about").textContent = about;
+  $("about").hidden = !about;
   player.load(0);
   finishStep();
   state.trace = null;
   state.source = source;
   if (source === DRAFT || source === EDITED || EXAMPLES.some((e) => e.id === source)) store.set("last", source);
   editor.code = code;
-  editor.stale = false;
+  editor.stale = editor.hasRun = false;
   $("expected").value = expected;
-  $("now").textContent = "";
-  $("scale").replaceChildren();
+  $("now").textContent = $("depth").textContent = "";
+  strip.clear();
   canvas.clear();
   stack.clear();
   showOutput("");
@@ -295,14 +414,14 @@ function open({ source, code, expected }) {
   showAsk(false);
   cost.hide();
   setNote("");
-  listExamples();
+  showName();
 }
 
 function openExample(id) {
   const example = EXAMPLES.find((e) => e.id === id);
-  open({ source: id, code: example.code, expected: example.expected });
+  open({ source: id, code: example.code, expected: example.expected, about: example.about });
   cost.showKnown(example);
-  run({ example });
+  run({ example }).then(() => state.view === "growth" && growth.open(editor.code));
 }
 
 const isBlank = (code) => code.split("\n").every((line) => !line.trim() || line.trim().startsWith("#"));
@@ -352,6 +471,12 @@ function showStage(stage) {
   }
   // Suggestions need a second copy of Python, so on phones wait until they're wanted.
   if (state.pythonReady && innerWidth > 860) setTimeout(() => assistant.start(), 1500);
+  // Once only: Python also starts again after a program hangs, perhaps one of these.
+  if (state.pythonReady && !state.begun) {
+    state.begun = true;
+    if (state.view === "race") race.open();
+    if (state.view === "growth") growth.open(editor.code);
+  }
   if (state.pythonReady && !state.trace && state.source && !state.running) {
     const example = EXAMPLES.find((e) => e.id === state.source);
     if (example) run({ example });
@@ -414,14 +539,23 @@ $("speed").addEventListener("change", (event) => {
   const speed = Number(event.target.value);
   setSpeed(speed);
   player.setSpeed(speed);
+  // After a click, Space and the arrows should go back to moving the run.
+  if (!event.target.matches(":focus-visible")) $("play").focus({ preventScroll: true });
 });
 
-$("example").addEventListener("change", (event) => {
-  const id = event.target.value;
-  history.replaceState(null, "", location.pathname); // this isn't the shared code any more
-  state.notice = "";
-  if (id === DRAFT || id === EDITED) openSaved(id, { focus: true });
-  else if (EXAMPLES.some((e) => e.id === id)) openExample(id);
+const library = new Library({
+  button: $("algorithms"),
+  dialog: $("library"),
+  entries: choices,
+  current: () => state.source,
+  onPick(id) {
+    if (id === SHARED) return; // it's open already
+    history.replaceState(null, "", location.pathname); // this isn't the shared code any more
+    state.notice = "";
+    if (state.view === "race") setView("watch");
+    if (id === DRAFT || id === EDITED) openSaved(id, { focus: true });
+    else openExample(id);
+  },
 });
 
 $("expected").addEventListener("input", () => {
@@ -440,6 +574,11 @@ $("problem-go").addEventListener("click", () => {
   editor.keepInView(trace.error.line - 1);
 });
 
+for (const button of document.querySelectorAll(".view")) button.addEventListener("click", () => setView(button.dataset.view));
+$("wrong-go").addEventListener("click", () => player.seek(state.wrongStep));
+$("scrub").addEventListener("pointermove", peek);
+$("scrub").addEventListener("pointerleave", () => peek(null));
+
 $("retry").addEventListener("click", () => { showStage("download"); runner.start(); });
 
 $("share").addEventListener("click", openShareDialog);
@@ -448,26 +587,17 @@ $("snippet-title").addEventListener("keydown", (event) => {
   if (event.key === "Enter") { event.preventDefault(); shareAction(); }
 });
 
-function labelTheme() {
-  const dark = document.documentElement.dataset.theme === "dark";
-  $("theme").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-}
-$("theme").addEventListener("click", () => {
-  const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-  store.set("theme", root.dataset.theme);
-  labelTheme();
-});
-labelTheme();
-
-$("colours").value = document.documentElement.dataset.code;
-$("colours").addEventListener("change", (event) => {
-  document.documentElement.dataset.code = event.target.value;
-  store.set("colours", event.target.value);
+new ThemeMenu($("theme"), $("themes"), { onPick: (id) => store.set("theme", id) });
+new Layouts({
+  button: $("layout"),
+  panel: $("layouts"),
+  work: $("work"),
+  splits: { code: $("split-code"), stage: $("split-stage"), calls: $("split-calls") },
+  store,
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || $("share-dialog").open) return;
+  if (event.defaultPrevented || $("share-dialog").open || $("library").open) return;
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     run({ play: true });
@@ -478,7 +608,14 @@ document.addEventListener("keydown", (event) => {
   // Typing comes first, and controls keep their own keys.
   if (target.closest?.("textarea, select, input:not([type=range]), .CodeMirror")) return;
   if (event.key === " " && target.closest?.("button")) return;
+  if (event.key === "/") { event.preventDefault(); library.open(); return; }
+  if (state.view === "race") {
+    if (event.key === " ") { event.preventDefault(); race.toggle(); }
+    return;
+  }
+  if (state.view !== "watch") return;
   const keys = {
+    n: () => nextVisit(state.trace?.steps[player.index]?.line),
     " ": () => player.toggle(),
     ArrowLeft: () => player.seek(player.index - 1),
     ArrowRight: () => player.seek(player.index + 1),
@@ -506,6 +643,7 @@ showOutput("");
 addEventListener("hashchange", () => { if (hasShared()) location.reload(); });
 if (hasShared()) openShared();
 else {
+  if (VIEWS.includes(location.hash.slice(1))) setView(location.hash.slice(1));
   const last = store.get("last") ?? (store.get(DRAFT) ? DRAFT : "");
   if ([DRAFT, EDITED].includes(last) && store.get(last)) openSaved(last);
   else openExample((EXAMPLES.find((e) => e.id === last) ?? EXAMPLES.find((e) => e.id === "binary-search")).id);

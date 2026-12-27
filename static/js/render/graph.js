@@ -4,7 +4,7 @@
 import { el, plural, setText } from "./dom.js";
 import { NodeFigure } from "./nodes.js";
 
-const RADIUS = 20;
+const RADIUS = 24;
 
 export class GraphFigure extends NodeFigure {
   constructor() {
@@ -20,7 +20,7 @@ export class GraphFigure extends NodeFigure {
     this.sides = layout.sides;
     const spots = new Map([...texts.keys()].map((id) => [id, layout.spots.get(id) ?? { x: 0, y: 0 }]));
     this.draw(figure, spots, edges, layout, step);
-    const marked = seen ? `. Shaded: in ${seen.name}` : "";
+    const marked = seen ? `. Ringed: in ${seen.name}` : "";
     setText(this.type, `graph, ${plural(texts.size, "node")}, ${plural(edges.length, "link")}${marked}`);
   }
 
@@ -37,9 +37,9 @@ export class GraphFigure extends NodeFigure {
 
   labelSpot(spot, nth, name, id) {
     const side = this.sides.get(id);
-    if (side === "right") return { x: spot.x + this.nodeWidth + 2, y: spot.y + 13 + nth * 15 };
+    if (side === "right") return { x: spot.x + this.nodeWidth + 2, y: spot.y + 14 + nth * 20 };
     const below = this.spotBelow(spot, nth, name);
-    return side === "above" ? { x: below.x, y: spot.y - 16 - nth * 15 } : below;
+    return side === "above" ? { x: below.x, y: spot.y - 21 - nth * 20 } : below;
   }
 
   /** How far a node's outline is from its centre, in the direction (ux, uy). */

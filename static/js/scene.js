@@ -54,7 +54,7 @@ function graphPlaces(trace, key, read) {
   }
   const ids = [...names.keys()];
   const longest = Math.max(1, ...[...names.values()].map((name) => Math.min(12, name.length)));
-  const nodeWidth = Math.max(40, Math.ceil(longest * 8.5) + 16);
+  const nodeWidth = Math.max(48, Math.ceil(longest * 9.6) + 18);
   const { spots, closest } = graphLayout(ids, [...edges.values()]);
   const between = [...edges.values()].some((edge) => edge.weight !== null) ? 56 : 28;
   const scale = Math.min(240, Math.max(LINK, nodeWidth + 44, (nodeWidth + between) / closest));
@@ -75,7 +75,7 @@ function graphPlaces(trace, key, read) {
     sides,
     nodeWidth,
     width: Math.max(...ends.map((p) => p.x)) + nodeWidth + ([...sides.values()].includes("right") ? 56 : 0),
-    height: Math.max(...ends.map((p) => p.y)) + 40 + 34,
+    height: Math.max(...ends.map((p) => p.y)) + 48 + 40,
   });
 }
 

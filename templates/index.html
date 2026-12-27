@@ -12,11 +12,11 @@
   <script src="{% static 'js/theme.js' %}"></script>
 
   <link rel="stylesheet" crossorigin="anonymous"
-        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/schibsted-grotesk@6.0.1/index.css"
-        integrity="sha384-HmSCY+3rcCX7kOqkp007hruzaKXQBp68WmygFikB3XFM99kJgTdeW8+l9UA1oT/v">
+        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/urbanist@6.0.1/index.css"
+        integrity="sha384-UkQ04I374tJliMlr5M9RCzadiIiuch+8+MIyRewqTy4ae7JvfXNZ0t6GxhpGFjor">
   <link rel="stylesheet" crossorigin="anonymous"
-        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@6.0.1/index.css"
-        integrity="sha384-AH06adl75+m8W8e9JcKUhPewCvojG/c58mbbY1rOHAwkJmFB+by9nXRPOoPHZcWL">
+        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@6.0.0/index.css"
+        integrity="sha384-4Czn0axNEPyzbJYO+mAeDyS3JvlnUSS2kpmgb+ODCXx8y9lYUgDGC7zubFK5fYwA">
   <link rel="stylesheet" crossorigin="anonymous"
         href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.css"
         integrity="sha384-bsaAhvdduZPAwUb7RRLRvDgtEtOsggrgjkr/EjPO1i/vdoi+DmdLaG79UOt6M5hD">
@@ -50,51 +50,90 @@
 {% for name in modules %}  <link rel="modulepreload" href="{% static name %}">
 {% endfor %}  <script type="module" src="{% static 'js/main.js' %}"></script>
 </head>
-<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
+<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-grow="{% static 'py/grow.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
 {% else %}>
   {% csrf_token %}
 {% endif %}
   {# Icons from Lucide 1.96.0 (ISC licence). #}
   <svg hidden>
+    <symbol id="shape-main" viewBox="0 0 12 12"><rect x="1" y="4.5" width="10" height="3" rx="1.5"/></symbol>
+    <symbol id="shape-0" viewBox="0 0 12 12"><path d="M6 .5a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11zm0 3a2.500 2.500 0 1 1 0 5a2.500 2.500 0 1 1 0-5z" fill-rule="evenodd"/></symbol>
+    <symbol id="shape-1" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.5"/></symbol>
+    <symbol id="shape-2" viewBox="0 0 12 12"><path d="M4.700 1.550a1.500 1.500 0 0 1 2.600 0l4.100 7.200a1.500 1.500 0 0 1-1.300 2.250H1.900A1.500 1.500 0 0 1 .600 8.750z"/></symbol>
+    <symbol id="shape-3" viewBox="0 0 12 12"><rect x=".75" y=".75" width="10.500" height="10.500" rx="2"/></symbol>
+    <symbol id="shape-4" viewBox="0 0 12 12"><path d="M5.050.900a1.060 1.060 0 0 1 1.900 0l1.050 2.150 2.350.340a1.060 1.060 0 0 1 .590 1.810L9.240 6.850l.400 2.350a1.060 1.060 0 0 1-1.540 1.120L6 9.200l-2.100 1.120a1.060 1.060 0 0 1-1.540-1.120l.400-2.350-1.700-1.650a1.060 1.060 0 0 1 .590-1.810L4 3.050z"/></symbol>
+    <symbol id="t-code" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
+    <symbol id="t-arrays" viewBox="0 0 24 24"><path d="M16 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3"/><path d="M8 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="t-sorting" viewBox="0 0 24 24"><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="M11 12h4"/><path d="M11 16h7"/><path d="M11 20h10"/></symbol>
+    <symbol id="t-stacks" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+    <symbol id="t-linked" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/></symbol>
+    <symbol id="t-doubly" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+    <symbol id="t-trees" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+    <symbol id="t-graphs" viewBox="0 0 24 24"><path d="m10.586 5.414-5.172 5.172"/><path d="m18.586 13.414-5.172 5.172"/><path d="M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/></symbol>
+    <symbol id="t-paths" viewBox="0 0 24 24"><path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="5" r="3"/></symbol>
+    <symbol id="t-recursion" viewBox="0 0 24 24"><path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/></symbol>
+    <symbol id="t-dynamic" viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M9 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/></symbol>
+    <symbol id="t-greedy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="t-numbers" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
     <symbol id="i-first" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></symbol>
     <symbol id="i-last" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M10 12H3"/><path d="M10 19H3"/><circle cx="17" cy="15" r="3"/><path d="m21 19-1.9-1.9"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect width="7" height="18" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
   </svg>
 
-  <header class="bar">
-    <h1 class="name">Code Visualiser</h1>
-    <div class="bar-tools">
-      <label class="field-inline" for="example">Program</label>
-      <select id="example" class="select"></select>
-      <button type="button" class="button" id="share">Share</button>
-      <button type="button" class="button button-icon" id="theme" aria-label="Switch to dark theme">
-        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+  {# The shading on each clip, in its function's colour. An SVG that's hidden can't lend these out. #}
+  <svg class="paints" aria-hidden="true" width="0" height="0">
+    <linearGradient id="clip-main" class="slot-main" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+    <linearGradient id="clip-0" class="slot-0" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+    <linearGradient id="clip-1" class="slot-1" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+    <linearGradient id="clip-2" class="slot-2" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+    <linearGradient id="clip-3" class="slot-3" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+    <linearGradient id="clip-4" class="slot-4" x1="0" y1="0" x2="0" y2="1"><stop class="clip-top" offset="0"/><stop class="clip-low" offset="1"/></linearGradient>
+  </svg>
+  <div class="ambient" id="ambient" aria-hidden="true"><i class="slot-main"></i><i class="slot-0"></i><i class="slot-1"></i><i class="slot-2"></i><i class="slot-3"></i><i class="slot-4"></i></div>
+
+  <header class="top">
+    <div class="top-start">
+      <h1 class="mark">
+        <span class="mark-badge"><svg class="mark-blocks" viewBox="0 0 24 20" aria-hidden="true"><path class="mark-1" d="M0 14h24v6H0z"/><path class="mark-2" d="M4 7h14v6H4z"/><path class="mark-3" d="M8 0h6v6H8z"/></svg></span>
+        <span class="mark-name">Code Visualiser</span>
+      </h1>
+      <button type="button" class="button button-algorithms" id="algorithms" aria-haspopup="dialog" title="Choose an algorithm (/)">
+        <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>
+        <span>Algorithms</span>
       </button>
-      <button type="button" class="button button-main" id="run" title="Ctrl+Enter" disabled>Run</button>
+    </div>
+    <nav class="views" aria-label="View">
+      <button type="button" class="view" data-view="watch" aria-current="true">Watch</button>
+      <button type="button" class="view" data-view="growth">Growth</button>
+      <button type="button" class="view" data-view="race">Race</button>
+    </nav>
+    <div class="top-tools">
+      <button type="button" class="button button-icon" id="layout" popovertarget="layouts" aria-label="Layout" title="Layout">
+        <svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg>
+      </button>
+      <button type="button" class="button button-icon" id="theme" popovertarget="themes" aria-label="Theme" title="Theme">
+        <svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg>
+      </button>
+      <button type="button" class="button button-share" id="share">Share</button>
     </div>
   </header>
 
-  <main class="work">
-    <section class="panel panel-code" aria-labelledby="code-title">
-      <div class="panel-head">
-        <h2 id="code-title">Code</h2>
-        <p class="panel-note" id="code-note" role="status"></p>
-        <label class="sr-only" for="colours">Code colours</label>
-        <select id="colours" class="select select-small">
-          <option value="one">One Dark</option>
-          <option value="ayu">Ayu</option>
-        </select>
+  <main class="work" id="work" data-view="watch">
+    <section class="writing" aria-labelledby="program-name">
+      <div class="program">
+        <h2 class="program-name" id="program-name"></h2>
+        <button type="button" class="button button-main" id="run" title="Ctrl+Enter" disabled>Run</button>
+        <p class="program-about" id="about" hidden></p>
       </div>
-      <div class="editor" id="editor"></div>
       <details class="cost" id="cost" hidden>
         <summary>
           <span>Time <b id="cost-time"></b></span>
@@ -103,14 +142,14 @@
         </summary>
         <div class="cost-more" id="cost-more"></div>
       </details>
+      <div class="editor" id="editor"></div>
+      <p class="code-note" id="code-note" role="status"></p>
       <p class="sr-only" id="editor-help" tabindex="-1">Press Tab to indent, and Control and Space for suggestions. To leave the editor, press Escape, then Tab.</p>
     </section>
 
-    <section class="panel panel-data" aria-labelledby="data-title">
-      <div class="panel-head">
-        <h2 id="data-title">Data</h2>
-        <p class="panel-note mono" id="now"></p>
-      </div>
+    <section class="stage" aria-labelledby="data-title">
+      <h2 class="sr-only" id="data-title">Data</h2>
+      <p class="now" id="now"></p>
       <div class="canvas" id="canvas" tabindex="0" role="group" aria-labelledby="data-title"></div>
       <div class="loading" id="loading" role="status">
         <p class="loading-title" id="loading-title">Starting Python…</p>
@@ -123,13 +162,13 @@
       </div>
     </section>
 
-    <section class="panel panel-stack" aria-labelledby="stack-title">
-      <div class="panel-head"><h2 id="stack-title">Call stack</h2></div>
+    <section class="calls" aria-labelledby="stack-title">
+      <h2 class="side-title" id="stack-title">Call stack <span class="side-many" id="depth" aria-hidden="true"></span></h2>
       <div class="scroll" tabindex="0" role="group" aria-labelledby="stack-title"><ol class="stack" id="stack"></ol></div>
     </section>
 
-    <section class="panel panel-output" aria-labelledby="output-title">
-      <div class="panel-head"><h2 id="output-title">Output</h2></div>
+    <section class="printed-side" aria-labelledby="output-title">
+      <h2 class="side-title" id="output-title">Output</h2>
       <div class="scroll" tabindex="0" role="group" aria-labelledby="output-title">
         <pre class="output" id="output"></pre>
         <form class="ask" id="ask" hidden>
@@ -151,36 +190,125 @@
         </div>
       </div>
       <div class="check">
-        <label for="expected">Expected output</label>
-        <textarea id="expected" class="mono" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Type what it should print"></textarea>
-        <p class="verdict" id="verdict" role="status"></p>
+        <div class="check-field">
+          <label for="expected">Expected<span class="sr-only"> output</span></label>
+          <textarea id="expected" class="mono" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="What should it print?"></textarea>
+        </div>
+        <div class="verdict-row">
+          <p class="verdict" id="verdict" role="status"></p>
+          <button type="button" class="link" id="wrong-go" hidden>Go to the step that printed it</button>
+        </div>
       </div>
+    </section>
+
+    <div class="split split-columns" id="split-code" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the code" title="Drag to resize"></div>
+    <div class="split split-rows" id="split-stage" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the picture" title="Drag to resize"></div>
+    <div class="split split-columns" id="split-calls" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the call stack" title="Drag to resize"></div>
+
+    <section class="growth" id="growth" aria-labelledby="growth-title">
+      <div class="growth-said">
+        <h2 id="growth-title" role="status">How does it grow?</h2>
+        <p class="growth-text" id="growth-text"></p>
+        <p class="growth-choice" id="growth-choice" hidden><label for="growth-input">Making bigger</label> <select id="growth-input" class="select"></select></p>
+      </div>
+      <div class="growth-plot">
+        <svg id="growth-chart" role="img"></svg>
+        <div class="growth-tip" id="growth-tip" aria-hidden="true" hidden></div>
+      </div>
+      <p class="growth-note" id="growth-note"></p>
+      <details class="growth-numbers" id="growth-numbers" hidden>
+        <summary>Show the numbers</summary>
+        <table><thead><tr><th id="growth-size-name">Size</th><th>Lines run</th></tr></thead><tbody id="growth-rows"></tbody></table>
+      </details>
+    </section>
+
+    <section class="race" id="race" aria-labelledby="race-title">
+      <h2 class="sr-only" id="race-title">Race</h2>
+      <div class="race-setup">
+        <button type="button" class="button button-main" id="race-go" disabled>Start</button>
+        <label><span id="race-shape-label">Numbers</span> <select id="race-shape" class="select"></select></label>
+        <label>How many <select id="race-size" class="select"></select></label>
+        <button type="button" class="button" id="race-new">New numbers</button>
+        <fieldset class="segments race-speed" id="race-speed">
+          <legend class="sr-only">Speed</legend>
+          <label><input type="radio" class="sr-only" name="race-pace" value="0.5"><span>0.5×</span></label>
+          <label><input type="radio" class="sr-only" name="race-pace" value="1" checked><span>1×</span></label>
+          <label><input type="radio" class="sr-only" name="race-pace" value="2"><span>2×</span></label>
+          <label><input type="radio" class="sr-only" name="race-pace" value="4"><span>4×</span></label>
+        </fieldset>
+        <p class="race-result" id="race-result" role="status"></p>
+      </div>
+      <div class="lanes">
+        <article class="lane">
+          <div class="lane-head">
+            <label class="sr-only" for="lane-1">First program</label>
+            <select class="lane-pick" id="lane-1"></select>
+            <p class="lane-cost"></p>
+          </div>
+          <p class="lane-score"><b class="lane-count">0</b> lines <span class="lane-state"></span></p>
+          <div class="bars" aria-hidden="true"></div>
+          <div class="bars-rest" aria-hidden="true"></div>
+          <div class="strip" aria-hidden="true"><svg class="strip-run"></svg><div class="needle" hidden></div></div>
+        </article>
+        <article class="lane">
+          <div class="lane-head">
+            <label class="sr-only" for="lane-2">Second program</label>
+            <select class="lane-pick" id="lane-2"></select>
+            <p class="lane-cost"></p>
+          </div>
+          <p class="lane-score"><b class="lane-count">0</b> lines <span class="lane-state"></span></p>
+          <div class="bars" aria-hidden="true"></div>
+          <div class="bars-rest" aria-hidden="true"></div>
+          <div class="strip" aria-hidden="true"><svg class="strip-run"></svg><div class="needle" hidden></div></div>
+        </article>
+      </div>
+      <p class="race-foot">Both run one line at a time. A line that calls something like sorted() counts as one, however much work it hides.</p>
     </section>
   </main>
 
-  <section class="player" aria-label="Playback">
-    <div class="player-buttons">
-      <button type="button" class="button button-icon" id="first" aria-label="First step" title="First step (Home)" disabled><svg class="icon" aria-hidden="true"><use href="#i-first"/></svg></button>
-      <button type="button" class="button button-icon" id="back" aria-label="Step back" title="Step back (Left arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <button type="button" class="button button-icon button-play" id="play" aria-label="Play" title="Play (Space)" disabled>
-        <svg class="icon" aria-hidden="true"><use id="play-icon" href="#i-play"/></svg>
-      </button>
-      <button type="button" class="button button-icon" id="forward" aria-label="Step forward" title="Step forward (Right arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
-      <button type="button" class="button button-icon" id="last" aria-label="Last step" title="Last step (End)" disabled><svg class="icon" aria-hidden="true"><use href="#i-last"/></svg></button>
-    </div>
-    <div class="timeline" id="timeline">
-      <svg class="timeline-scale" id="scale" aria-hidden="true"></svg>
+  <section class="player" id="player" aria-label="Playback">
+    <div class="strip" id="timeline">
+      <svg class="strip-run" id="scale" aria-hidden="true"></svg>
       <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Step" disabled>
+      <div class="needle" id="needle" hidden></div>
+      <div class="peek" id="peek" aria-hidden="true" hidden></div>
     </div>
-    <p class="counter"><span class="counter-word">Step </span><span id="counter">0 / 0</span></p>
-    <label class="sr-only" for="speed">Speed</label>
-    <select id="speed" class="select">
-      <option value="0.5">0.5x</option>
-      <option value="1" selected>1x</option>
-      <option value="2">2x</option>
-      <option value="4">4x</option>
-    </select>
+    <div class="transport">
+      <p class="counter"><span class="counter-word">Step </span><span id="counter">0 / 0</span></p>
+      <div class="transport-buttons">
+        <button type="button" class="button button-icon" id="first" aria-label="First step" title="First step (Home)" disabled><svg class="icon" aria-hidden="true"><use href="#i-first"/></svg></button>
+        <button type="button" class="button button-icon" id="back" aria-label="Step back" title="Step back (Left arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+        <button type="button" class="button button-icon button-play" id="play" aria-label="Play" title="Play (Space)" disabled>
+          <svg class="icon" aria-hidden="true"><use id="play-icon" href="#i-play"/></svg>
+        </button>
+        <button type="button" class="button button-icon" id="forward" aria-label="Step forward" title="Step forward (Right arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+        <button type="button" class="button button-icon" id="last" aria-label="Last step" title="Last step (End)" disabled><svg class="icon" aria-hidden="true"><use href="#i-last"/></svg></button>
+      </div>
+      <fieldset class="segments" id="speed">
+        <legend class="sr-only">Speed</legend>
+        <label><input type="radio" class="sr-only" name="speed" value="0.5"><span>0.5×</span></label>
+        <label><input type="radio" class="sr-only" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" class="sr-only" name="speed" value="2"><span>2×</span></label>
+        <label><input type="radio" class="sr-only" name="speed" value="4"><span>4×</span></label>
+      </fieldset>
+    </div>
   </section>
+
+  <dialog class="library" id="library" aria-labelledby="library-heading">
+    <div class="library-panel">
+      <div class="library-top">
+        <h2 id="library-heading">Algorithms</h2>
+        <form method="dialog"><button type="submit" class="button button-icon" aria-label="Close" title="Close (Escape)"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+      </div>
+      <label class="sr-only" for="library-search">Search the algorithms</label>
+      <input type="search" class="input" id="library-search" placeholder="Search by name or cost, like O(log n)" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="library-topics" id="library-topics" role="tablist" aria-label="Topics" aria-orientation="vertical"></div>
+      <div class="library-list" id="library-list" role="tabpanel" aria-label="Algorithms"></div>
+      <p class="sr-only" id="library-count" role="status"></p>
+    </div>
+  </dialog>
+  <div class="themes" id="layouts" popover role="dialog" aria-label="Layout"></div>
+  <div class="themes" id="themes" popover role="dialog" aria-label="Theme"></div>
 
   <dialog class="dialog" id="share-dialog" aria-labelledby="share-title">
     <form method="dialog" id="share-form">

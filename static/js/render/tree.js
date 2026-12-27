@@ -6,8 +6,8 @@ import { isRef } from "../value.js";
 import { el, plural, setText } from "./dom.js";
 import { NodeFigure } from "./nodes.js";
 
-const SIZE = 40;
-const LEVEL = 64;
+const SIZE = 48;
+const LEVEL = 72;
 
 export class TreeFigure extends NodeFigure {
   constructor() {
@@ -20,11 +20,11 @@ export class TreeFigure extends NodeFigure {
     this.boxedLabels = Boolean(children);
     // Letters and numbers on the lines need room below a node's label.
     const written = children && [...children.values()].flat().some(({ text }) => text !== null);
-    const level = written ? 92 : children ? 76 : LEVEL;
+    const level = written ? 98 : children ? 82 : LEVEL;
     this.midway = written ? 0.68 : 0.5;
-    this.nodeWidth = Math.max(SIZE, Math.ceil(Math.min(textLength, 12) * 8.5) + 16);
+    this.nodeWidth = Math.max(SIZE, Math.ceil(Math.min(textLength, 12) * 9.6) + 16);
     // In a binary tree, nodes on one level are never in neighbouring columns.
-    const pitch = children ? this.nodeWidth + 14 : Math.max(48, this.nodeWidth * 0.7 + 16);
+    const pitch = children ? this.nodeWidth + 14 : Math.max(56, this.nodeWidth * 0.7 + 20);
     const layout = children ? spreadLayout(refs, (ref) => children.get(ref).map(({ to }) => to)) : treeLayout(refs, heap, links);
     const spots = new Map();
     for (const [ref, { column, depth }] of layout.spots) spots.set(ref, { x: column * pitch, y: depth * level });
@@ -35,7 +35,7 @@ export class TreeFigure extends NodeFigure {
         return isRef(v) && spots.has(v.ref) && v.ref !== ref ? [{ key: `${ref}.${link}>${v.ref}`, from: ref, to: v.ref }] : [];
       }),
     );
-    const longest = Math.max(0, ...labels.map((label) => label.name.length)) * 7.3 + 8;
+    const longest = Math.max(0, ...labels.map((label) => label.name.length)) * 7.8 + 8;
     this.draw(figure, spots, edges, {
       width: (layout.columns - 1) * pitch + this.nodeWidth + longest,
       height: (layout.depth - 1) * level + SIZE + (children ? 20 : 4),
@@ -53,7 +53,7 @@ export class TreeFigure extends NodeFigure {
   labelSpot(spot, nth, name) {
     if (this.boxedLabels) return this.spotBelow(spot, nth, name);
     const { x, y } = spot;
-    return { x: x + this.nodeWidth + 5, y: y + 4 + nth * 15 };
+    return { x: x + this.nodeWidth + 5, y: y + 5 + nth * 20 };
   }
 
   path(_, a, b) {

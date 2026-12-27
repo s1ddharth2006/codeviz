@@ -1,5 +1,6 @@
 // CodeMirror, plus the bar that slides to the current line.
 
+import { Caret, cascade, settleLetters } from "./caret.js";
 import { EASE, TIME, prefersStill } from "./motion.js";
 import { Suggestions, backspace, names, newLine } from "./typing.js";
 
@@ -17,7 +18,7 @@ export function icon(name) {
 
 export class Editor {
   /** `exit` is an element just after the editor that Escape moves to. */
-  constructor(host, { exit, assistant, onChange, onRun, onWait }) {
+  constructor(host, { exit, assistant, onChange, onRun, onWait, onLine }) {
     this.cm = CodeMirror(host, {
       mode: "python",
       lineNumbers: true,
@@ -26,6 +27,7 @@ export class Editor {
       autoCloseBrackets: { pairs: "()[]{}''\"\"", triples: "'\"", explode: "()[]{}" },
       gutters: ["now-gutter", "CodeMirror-linenumbers"],
       screenReaderLabel: "Python code",
+      cursorBlinkRate: 0, // ours pulses instead
       extraKeys: {
         Tab: (cm) => cm.execCommand(cm.somethingSelected() ? "indentMore" : "insertSoftTab"),
         "Shift-Tab": "indentLess",
@@ -39,6 +41,9 @@ export class Editor {
       },
     });
     this.cm.addOverlay(names);
+    this.cm.on("gutterClick", (_, index) => onLine(index + 1));
+    new Caret(this.cm);
+    settleLetters(this.cm);
     this.suggestions = new Suggestions(this.cm, assistant, { onWait });
     this.host = host;
     this.exit = exit;
@@ -82,6 +87,7 @@ export class Editor {
     this.clear();
     this.cm.setValue(text);
     this.cm.clearHistory();
+    cascade(this.cm);
   }
 
   clear() {
@@ -146,4 +152,7 @@ export class Editor {
   }
 
   set stale(value) { this.host.classList.toggle("is-stale", value); }
+
+  /** Whether its line numbers lead to steps. */
+  set hasRun(value) { this.host.classList.toggle("has-run", value); }
 }

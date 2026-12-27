@@ -16,6 +16,7 @@ export class Runner {
     Object.assign(this, { workerUrl, sources, pyodideUrl, onStage });
     this.nextId = 1;
     this.pending = null;
+    this.queue = Promise.resolve();
   }
 
   start() {
@@ -47,16 +48,16 @@ export class Runner {
     else if (data.type === "ready") { this.markReady(); this.onStage("ready"); }
     else if (data.type === "failed") { console.error(data.message); this.onStage("failed"); }
     else if (this.pending && data.id === this.pending.id) {
-      const { resolve, onPackages } = this.pending;
-      if (data.type === "packages") { onPackages?.(data.message); return; }
+      const { resolve, on } = this.pending;
+      if (data.type === "packages" || data.type === "point") { on?.(data); return; }
       if (data.type === "started") { this.allow(RUN_LIMIT, "Stopped after 10 seconds", "One line was still working. Try it with a smaller input."); return; }
       clearTimeout(this.pending.timer);
       this.pending = null;
-      if (data.type === "result") resolve({ ...JSON.parse(data.json), cost: JSON.parse(data.cost) });
+      if (data.type === "result") resolve(data);
       else {
         console.error(data.message);
         this.start(); // Python is in an unknown state after a crash
-        resolve(problem("Python stopped unexpectedly", "The code may have called itself too deeply or used too much memory."));
+        resolve({ problem: problem("Python stopped unexpectedly", "The code may have called itself too deeply or used too much memory.") });
       }
     }
   }
@@ -68,8 +69,20 @@ export class Runner {
     pending.timer = setTimeout(() => {
       this.pending = null;
       this.start();
-      pending.resolve(problem(title, explain));
+      pending.resolve({ problem: problem(title, explain) });
     }, ms);
+  }
+
+  /** Send one job and wait for its answer. Jobs queue up behind each other. */
+  ask(message, on) {
+    const job = this.queue.then(() => this.ready).then(() => new Promise((resolve) => {
+      const id = this.nextId++;
+      this.pending = { id, resolve, on };
+      this.allow(PACKAGE_LIMIT, "Packages took too long to download", "Check your connection, then run it again.");
+      this.worker.postMessage({ ...message, id });
+    }));
+    this.queue = job;
+    return job;
   }
 
   /**
@@ -77,12 +90,22 @@ export class Runner {
    * more, and the same `seed` gives the same random numbers.
    */
   async run(code, { inputs = [], ended = false, seed = 0, onPackages } = {}) {
-    await this.ready;
-    const id = this.nextId++;
-    return new Promise((resolve) => {
-      this.pending = { id, resolve, onPackages };
-      this.allow(PACKAGE_LIMIT, "Packages took too long to download", "Check your connection, then run it again.");
-      this.worker.postMessage({ type: "run", id, code, inputs, ended, seed });
+    const data = await this.ask({ type: "run", code, inputs, ended, seed }, ({ message }) => onPackages?.(message));
+    return data.problem ?? { ...JSON.parse(data.json), cost: JSON.parse(data.cost) };
+  }
+
+  /** What could be made bigger in `code`, and the guess at its time and space. */
+  async inputs(code) {
+    const data = await this.ask({ type: "inputs", code });
+    return data.problem ? { choices: [], cost: null } : { choices: JSON.parse(data.json), cost: JSON.parse(data.cost) };
+  }
+
+  /** Count its lines at each size. `onPoint` hears {size, lines}. Gives {why} it stopped, or {problem}. */
+  async grow(code, index, onPoint) {
+    const data = await this.ask({ type: "grow", code, index }, ({ json }) => {
+      const point = JSON.parse(json);
+      if (point.size) onPoint(point);
     });
+    return data.problem ? { problem: data.problem.error } : JSON.parse(data.json) ?? {};
   }
 }

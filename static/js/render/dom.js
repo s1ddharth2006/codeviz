@@ -1,3 +1,8 @@
+/** The dots on the drawing area: css/tokens.css has the same number. A pad and the
+    gap beside it are a whole number of squares. */
+export const SQUARE = 24;
+export const squares = (pixels) => Math.ceil(pixels / SQUARE) * SQUARE;
+
 export function el(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -22,3 +27,14 @@ export const setText = (element, text) => {
 };
 
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** A function's own shape: 1 to 4 for the first four, and a ring for the rest. */
+export function badge(slot) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "badge");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#shape-${slot ?? "main"}`);
+  svg.append(use);
+  return svg;
+}

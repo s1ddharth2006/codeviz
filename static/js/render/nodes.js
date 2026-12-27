@@ -42,9 +42,9 @@ export class NodeFigure {
         this.nodes.set(ref, node);
         this.body.append(node.root);
         window.gsap.set(node.root, spot);
-        step.enter(node.root, TIME.link);
+        step.enter(node.root, TIME.link, { scale: 0.5 });
       } else {
-        if (node.text !== text && node.text !== "") step.flash(node.root);
+        if (node.text !== text && node.text !== "") step.flash(node.root, node.label);
         if (node.at.x !== spot.x || node.at.y !== spot.y) moving.push({ node, from: { ...node.at }, to: spot });
       }
       if (node.text !== text) node.label.textContent = node.text = text;
@@ -55,7 +55,7 @@ export class NodeFigure {
     }
 
     const wanted = new Set(edges.map((edge) => edge.key));
-    for (const [key, edge] of this.edges) if (!wanted.has(key)) { edge.group.remove(); this.edges.delete(key); }
+    for (const [key, edge] of this.edges) if (!wanted.has(key)) { this.edges.delete(key); step.leave(edge.group, TIME.line); }
     const added = [];
     for (const edge of edges) {
       if (this.edges.has(edge.key)) {
@@ -74,7 +74,7 @@ export class NodeFigure {
       if (edge.arrow ?? this.arrows) {
         item.arrow = svg("path");
         item.arrow.setAttribute("class", "arrow");
-        item.arrow.setAttribute("d", "M0 0L-8 -4V4Z");
+        item.arrow.setAttribute("d", "M0 0L-9.5 -5.2Q-7.4 0 -9.5 5.2Z");
         group.append(item.arrow);
       }
       if (edge.text !== undefined && edge.text !== null) {
@@ -146,7 +146,7 @@ export class NodeFigure {
 
   /** Under the node, for pictures with no clear space beside one. */
   spotBelow({ x, y }, nth, name) {
-    return { x: x + this.nodeWidth / 2 - name.length * 3.6 - 3, y: y + this.nodeHeight + 2 + nth * 15 };
+    return { x: x + this.nodeWidth / 2 - name.length * 3.9 - 7, y: y + this.nodeHeight + 3 + nth * 20 };
   }
 
   /** One line of text per node, for screen readers. */

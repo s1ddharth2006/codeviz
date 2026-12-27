@@ -3,6 +3,7 @@
 
 import { graphMode, heldNodes, soundsLikeGraph } from "./graph.js";
 import { listLanes } from "./layout.js";
+import { functionSlots } from "./blocks.js";
 import { isRef, nodeLabel, scalar, show } from "./value.js";
 
 const NEXT_NAMES = ["next", "nxt", "next_node", "nextNode"];
@@ -18,7 +19,7 @@ export function buildTrace(result) {
     return { ...step, heap };
   });
   const kinds = nodeKinds(result.steps);
-  const trace = { ...result, steps, kinds, lanes: {}, arrays: {}, nodeText: {}, labelRows: {}, layouts: {} };
+  const trace = { ...result, steps, kinds, lanes: {}, arrays: {}, nodeText: {}, labelRows: {}, layouts: {}, slots: functionSlots(steps) };
 
   for (const [name, kind] of Object.entries(kinds)) {
     if (kind.shape === "list") trace.lanes[name] = listLanes(steps, name, kind.links[0]);

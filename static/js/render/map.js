@@ -2,7 +2,7 @@
 
 import { TIME } from "../motion.js";
 import { show } from "../value.js";
-import { el, frame, plural, setText } from "./dom.js";
+import { el, frame, plural, setText, squares } from "./dom.js";
 
 export class MapFigure {
   constructor() {
@@ -39,10 +39,11 @@ export class MapFigure {
       if (item.text !== value) {
         item.value.textContent = item.text = value;
         item.root.title = value.length > 28 ? value : "";
-        if (!isNew) step.flash(item.root);
+        item.root.style.width = `${squares(Math.min(28, Math.max(value.length, String(label ?? "").length)) * 8.4 + 20) - 4}px`;
+        if (!isNew) step.flash(item.root, item.value);
       }
       item.root.classList.toggle("is-active", active.has(i));
-      if (isNew) step.enter(item.root, TIME.call);
+      if (isNew) step.enter(item.root, TIME.call, { scale: 0.8 });
     });
 
     this.none.hidden = rows.length > 0;

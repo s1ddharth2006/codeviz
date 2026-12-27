@@ -1,6 +1,7 @@
 // Makes the editor type like VS Code: suggestions, indentation, and colours for
 // names that CodeMirror's Python mode doesn't tell apart.
 
+import { prefersStill } from "./motion.js";
 import { exceptIndent, indentAfter, rank, shouldSuggest } from "./suggest.js";
 
 const { CodeMirror } = window;
@@ -79,6 +80,7 @@ export class Suggestions {
   }
 
   open() {
+    this.fresh = true;
     this.cm.showHint({
       hint: (cm) => this.find(cm),
       completeSingle: false,
@@ -117,6 +119,13 @@ export class Suggestions {
     if (!ranked.length || (ranked.length === 1 && ranked[0].name === word)) return null;
     const list = ranked.map((item) => ({ text: item.name, item, render: (row) => draw(row, item, word) }));
     const data = { list, from, to };
+    // The list is built again for each letter, but should only unfold once.
+    CodeMirror.on(data, "shown", () => {
+      if (this.fresh && !prefersStill()) {
+        cm.state.completionActive?.widget?.hints.animate({ opacity: [0, 1], transform: ["translateY(-4px)", "none"] }, { duration: 120, easing: "ease-out" });
+      }
+      this.fresh = false;
+    });
     this.explain(data);
     return data;
   }

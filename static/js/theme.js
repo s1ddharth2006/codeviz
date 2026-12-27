@@ -1,12 +1,19 @@
-// Loaded before the page draws, so the wrong theme never flashes up.
+// Loaded before the page draws, so the wrong theme or layout never flashes up.
 (() => {
   const prefix = document.documentElement.dataset.store ?? "";
-  let saved = null;
-  try { saved = localStorage.getItem(`${prefix}theme`); } catch { /* storage is blocked */ }
-  const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const saved = (key) => { try { return localStorage.getItem(prefix + key); } catch { return null; } };
+  let theme = saved("theme");
+  if (!theme) theme = "chalkboard"; // the light in here is best in the dark
+  // A choice from when light or dark and the code colours were separate.
+  if (theme === "light" || theme === "dark") theme = `${saved("colours") === "ayu" ? "ayu" : "one"}-${theme}`;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
 
-  let colours = null;
-  try { colours = localStorage.getItem(`${prefix}colours`); } catch { /* storage is blocked */ }
-  document.documentElement.dataset.code = colours === "ayu" ? "ayu" : "one";
+  const layout = saved("layout") || "left";
+  root.dataset.layout = layout;
+  try {
+    for (const [name, size] of Object.entries(JSON.parse(saved("sizes"))?.[layout] ?? {})) {
+      if (size > 5 && size < 95) root.style.setProperty(`--size-${name}`, size);
+    }
+  } catch { /* nothing saved that makes sense */ }
 })();

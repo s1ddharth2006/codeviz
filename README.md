@@ -4,13 +4,18 @@ Paste your own Python, watch it run line by line, and see exactly where it goes 
 
 **[Try it in your browser](https://s1ddharth2006.github.io/codeviz/)**. There's nothing to install.
 
-![A breadth-first search moving through a graph](docs/demo.gif)
+![Merge sort running step by step, then racing bubble sort, then a chart of how bubble sort grows](docs/demo.gif)
 
-- Step forwards and backwards, play, or drag the timeline
+- Step forwards and backwards, play, or drag along the timeline, which shows every call as a clip
+- **Race** two algorithms on the same numbers, a line of each at a time
+- **Measure how it grows**: run your code on bigger and bigger inputs and see which curve it follows
+- Jump to the step that printed the first wrong character, or to the next time a line runs
 - See variables, the call stack and printed output at every step
 - Watch lists with their index pointers, grids, dictionaries, linked lists, trees, graphs and heaps
 - Errors are explained in plain words beside the line that caused them
-- Write code with VS Code-style colours, indentation and autocomplete
+- Write code with VS Code-style colours, indentation and autocomplete, and a cursor that glides
+- Pick from twelve themes, including LeetCode and GitHub Dark
+- Arrange the panels in four layouts, and drag their edges to resize them
 - Open 69 ready-made programs, from binary search to N queens, each with its time and space
 - See a guess at the time and space of your own code, with the reasons
 - Answer `input()` as the program asks, and import packages such as NumPy and pandas
@@ -34,7 +39,8 @@ On macOS or Linux, use `source .venv/bin/activate` and `cp`. Then open http://lo
 
 ## Programs
 
-The Program menu starts with **Custom code**, which is the place for your own. It's kept in your browser.
+**Algorithms**, in the navbar, opens a panel with a search and a list of topics. The first topic is **Custom code**,
+which is the place for your own. It's kept in your browser.
 If you change a ready-made program, your version is kept there too, apart from your own code.
 
 | Group | Programs |
@@ -63,9 +69,30 @@ a guess, worked out when you press Run. Select it to see why, line by line, and 
 the problem, what built-in functions cost, and what grows in memory. Time is for the worst case. Space counts
 everything the code makes, its result included, but not its input.
 
+In the main program, data of a fixed length stands for data of any length, whether it's typed out (`[3, 1, 2]`) or
+built (`[0] * 10`, `[i for i in range(10)]`). A bare loop over ten or fewer fixed values counts as constant.
+
 **It's a guess, and it can be wrong.** On 30 programs it had never seen, its first try got 26 of the times and
-25 of the spaces right. Those programs now pass and are in the tests, with 82 others. Expect trouble with
+25 of the spaces right. Those programs now pass and are in the tests, with 132 others. Expect trouble with
 unusual loops, several functions that call each other, and code that relies on a clever mathematical argument.
+
+## Growth
+
+The Growth view runs the program on bigger and bigger inputs, counts the lines it runs each time and finds the
+curve that fits. Then it compares that with the guess, which only reads the code.
+
+`grow.py` finds a list, some text, a graph, a grid or a number written in the main part of the program, and
+swaps in longer ones of the same kind: in order if yours was, with repeats if yours had them, a palindrome if
+yours was one. Of the 69 ready-made programs, 53 have something it can grow. The measurement matches the guess
+for 40 of them, is lower for 9, and has no clear pattern for 4. It's never higher.
+
+Lower is often right: a guess is for the worst case, and a line that calls `sorted()` counts as one line however
+much work it hides. Code that only defines functions has nothing to grow until you add a line that calls one.
+
+## Race
+
+Both programs get the same numbers and run a line at a time. Your own code can race too, if it has a list of
+numbers in it. Recording stops at 2,000 steps, so a slow program with a lot of numbers may be "still going".
 
 ## Keys
 
@@ -77,6 +104,9 @@ unusual loops, several functions that call each other, and code that relies on a
 | `Space` | Play or pause |
 | `Left`, `Right` | Step back, step forward |
 | `Home`, `End` | First step, last step |
+| `/` | Choose an algorithm |
+| `N`, or select a line number | The next time that line runs |
+| Arrow keys, on an edge between panels | Resize them. `Home` and `End` go as far as it can. |
 | `Escape`, then `Tab` | Leave the editor (`Tab` alone indents) |
 
 ## Tests
@@ -84,7 +114,7 @@ unusual loops, several functions that call each other, and code that relies on a
 ```powershell
 pip install -r requirements-dev.txt
 python manage.py test
-node --test tests/js/logic.test.mjs tests/js/pictures.test.mjs tests/js/typing.test.mjs tests/js/cost.test.mjs tests/js/link.test.mjs
+node --test tests/js/logic.test.mjs tests/js/pictures.test.mjs tests/js/typing.test.mjs tests/js/cost.test.mjs tests/js/link.test.mjs tests/js/themes.test.mjs tests/js/racing.test.mjs tests/js/growth.test.mjs tests/js/finder.test.mjs
 ```
 
 The JavaScript tests run the real tracer, so `python` must be on your PATH (or set `PYTHON`).
@@ -138,11 +168,24 @@ without running it, so it knows your own classes and variables as well as Python
 suggestions still work while a program is running or stuck. It loads shortly after the page on a computer,
 and when you first tap the editor on a phone.
 
-**One accent colour outside the code.** If something is orange, it's happening now. Outlines, arrows and
-labels carry the same information without colour. The code itself uses One Dark or Ayu, with the faintest
-colours adjusted so they're readable on both backgrounds.
+**It's a studio for playing back code.** Values are pads that light up when the code touches them, calls are clips on
+a timeline, and the tools are panels floating round an open space where the data is drawn. Only what's happening now
+gives off light: the pads, the current line, the playhead, and a glow behind the panels that follows it in the colour
+of the function that's running. Words are in Urbanist and code in JetBrains Mono, both upright.
 
-**The timeline is a ruler.** The line above the ticks is the call depth, so recursion has a visible shape.
+**Every colour has one job.** Cyan is what's happening now, lime is what came out right, red is an error, and
+lavender and deeper limes stand for the program's functions, on the timeline and on the call stack. Each function also
+has a shape, a circle, triangle, square or star, so colour is never the only clue. The palette is the same in all
+twelve themes. The dark ones share one near-black, and the light ones keep their own background, with deeper shades of
+the same hues. What each theme brings is its code colours. Tests check that everything is easy to
+read, and that the function colours stay apart for colour-blind readers.
+
+**Movement shows what changed.** Values roll when they change, swapped items cross in arcs, and new letters
+cool from the accent into their own colour. Nothing moves for decoration, stepping quickly never waits for an
+animation, and everything holds still if your system asks for reduced motion.
+
+**The timeline is the shape of the program.** Every call is a clip, as long as it lasted and as high as it was
+deep, so a merge sort looks nothing like a loop. It's the timeline when you're watching and the track in a race.
 
 ## Putting it online
 
@@ -201,5 +244,5 @@ Anything runs step by step, but only these get a drawing. Other values are shown
 | Graph | A dictionary whose neighbours are all keys too, `{"A": ["B"], "B": []}`, with or without weights. A dictionary or list with a name like `graph` or `adj`. Objects with `neighbors`. Up to 60 nodes. |
 | Heap | A list used with `heapq`, or named like `heap` or `pq`. Shown under its usual list, up to 31 items. |
 
-In a graph, nodes found in a variable called `visited`, `seen` or similar are shaded. List comprehensions and
+In a graph, nodes found in a variable called `visited`, `seen` or similar get a ring. List comprehensions and
 generator expressions count as one step.

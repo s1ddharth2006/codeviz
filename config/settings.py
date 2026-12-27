@@ -34,8 +34,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    # WhiteNoise answers for static files before the page's security policy is
+    # added. After it, a "304 Not Modified" for worker.js would carry the page's
+    # policy, and the browser would put that in place of the worker's own.
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -80,8 +83,8 @@ PYODIDE_URL = f"{CDN}/pyodide/v314.0.8/full/"
 CODEMIRROR_URL = f"{CDN}/npm/codemirror@5.65.21/"
 GSAP_URL = f"{CDN}/npm/gsap@3.15.1/"
 FONT_URLS = [
-    f"{CDN}/npm/@fontsource-variable/schibsted-grotesk@6.0.1/",
-    f"{CDN}/npm/@fontsource-variable/jetbrains-mono@6.0.1/",
+    f"{CDN}/npm/@fontsource-variable/urbanist@6.0.1/",
+    f"{CDN}/npm/@fontsource-variable/jetbrains-mono@6.0.0/",
 ]
 
 SECURE_CSP = {

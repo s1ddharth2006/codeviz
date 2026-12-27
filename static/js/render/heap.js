@@ -8,8 +8,8 @@ import { el, plural, setText } from "./dom.js";
 import { NodeFigure } from "./nodes.js";
 
 const SHOWN = 31;
-const SIZE = 40;
-const LEVEL = 64;
+const SIZE = 48;
+const LEVEL = 76;
 
 export class HeapFigure extends NodeFigure {
   constructor() {
@@ -28,7 +28,7 @@ export class HeapFigure extends NodeFigure {
     this.items = items;
     this.ids = ids;
 
-    this.nodeWidth = Math.max(SIZE, Math.ceil(Math.min(info.text, 12) * 8.5) + 16);
+    this.nodeWidth = Math.max(SIZE, Math.ceil(Math.min(info.text, 12) * 9.6) + 16);
     const levels = Math.floor(Math.log2(Math.min(info.length, SHOWN))) + 1;
     const unit = (this.nodeWidth + 12) / 2;
     this.slots = items.map((_, i) => {

@@ -5,6 +5,7 @@
 let python = null;
 let runJson = null;
 let guessJson = null;
+let grow = null;
 
 self.onmessage = async ({ data }) => {
   if (data.type === "init") {
@@ -23,6 +24,7 @@ self.onmessage = async ({ data }) => {
       path.insert(0, "/codeviz");
       runJson = python.pyimport("tracer").run_json;
       guessJson = python.pyimport("complexity").guess_json;
+      grow = python.pyimport("grow");
       path.remove("/codeviz"); // out of the way of the visitor's own imports
       runJson("pass"); // the first run is slow; get it out of the way
       self.postMessage({ type: "ready" });
@@ -40,6 +42,23 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ type: "started", id: data.id });
       const json = runJson(data.code, JSON.stringify(data.inputs), data.ended, data.seed);
       self.postMessage({ type: "result", id: data.id, json, cost: guessJson(data.code) });
+    } catch (error) {
+      self.postMessage({ type: "crashed", id: data.id, message: String(error) });
+    }
+  } else if (data.type === "inputs") {
+    self.postMessage({ type: "result", id: data.id, json: grow.inputs_json(data.code), cost: guessJson(data.code) });
+  } else if (data.type === "grow") {
+    try {
+      await python.loadPackagesFromImports(data.code, { messageCallback() {}, errorCallback() {} });
+      self.postMessage({ type: "started", id: data.id });
+      const points = grow.study_json(data.code, data.index);
+      let last = "null";
+      for (const json of points) {
+        last = json;
+        self.postMessage({ type: "point", id: data.id, json });
+      }
+      points.destroy();
+      self.postMessage({ type: "result", id: data.id, json: last });
     } catch (error) {
       self.postMessage({ type: "crashed", id: data.id, message: String(error) });
     }

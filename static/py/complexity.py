@@ -31,6 +31,7 @@ WHOLE = {"sum", "min", "max", "any", "all", "list", "set", "tuple", "dict", "fro
 MADE = {"list": "list", "set": "set", "tuple": "list", "dict": "dict", "frozenset": "set", "sorted": "list", "Counter": "dict", "deque": "deque", "defaultdict": "dict", "OrderedDict": "dict", "str": "str"}
 WHOLE_METHODS = {"index", "count", "remove", "reverse", "copy", "split", "join", "replace", "lower", "upper", "strip", "lstrip", "rstrip", "startswith", "endswith", "find", "extend", "update", "union", "intersection", "difference", "isalpha", "isdigit", "isalnum", "title", "islower", "isupper", "insert", "most_common"}
 LISTS = ("list", "str", "deque")
+ALPHABETS = {26, 52, 62, 128, 256}  # a place for each letter: the same however long the text is
 
 
 class Value:
@@ -206,6 +207,7 @@ class Reader:
         self.local = {}
         self.rough = False
         self.top = function is None
+        self.building = None  # the data being put together, if its length is written in the program
 
     @property
     def main(self):
@@ -269,6 +271,44 @@ class Reader:
 
     on_ImportFrom = on_Import
 
+    # --- Data of a fixed length ---
+    #
+    # In the main program, `[3, 1, 2]` stands for a list of any length. So do
+    # `[0] * 10` and `[i for i in range(10)]`: the 10 only says how long it is today.
+
+    def builds(self, node):
+        """Whether this puts together a collection."""
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp)):
+            return True
+        if isinstance(node, ast.Call):
+            name = path(node.func) or ""
+            return bool(node.args) and (name in MADE or name == "range" or isinstance(node.func, ast.Attribute) and node.func.attr == "join")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mult, ast.Add)):
+            parts = (node.left, node.right)
+            return any(self.builds(p) or isinstance(p, ast.List) or isinstance(p, ast.Constant) and isinstance(p.value, str) for p in parts)
+        return isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice) and self.builds(node.value)
+
+    def build(self, name, node):
+        """The value of something that's about to be called `name`."""
+        if not self.top or self.loops or not name or "." in name or FIXED_NAME.match(name) or not self.builds(node):
+            return self.value(node)
+        return self.value_as(name, node)
+
+    def value_as(self, name, node):
+        self.building, before = name, self.building
+        value = self.value(node)
+        self.building = before
+        return value
+
+    def deeper(self):
+        """The name for what's inside the data being built."""
+        return self.building and f"{self.building}[]"
+
+    def length(self, node, cost):
+        """What a number stands for when it says how much data to build."""
+        many = number(node)
+        return size(self.building) if self.building and cost == ONE and many and many > 1 and many not in ALPHABETS else cost
+
     def on_Return(self, node):
         if node.value is None:
             return
@@ -277,8 +317,8 @@ class Reader:
             self.returned = value
 
     def on_Assign(self, node):
-        value = self.value(node.value)
         name = path(node.targets[0])
+        value = self.build(name, node.value)
         old = self.look(name) if name and self.loops else None
         if old and old.kind in ("list", "str") and isinstance(node.value, ast.BinOp) and isinstance(node.value.op, ast.Add) and name in used(node.value):
             self.grow(name, ONE, node.lineno)
@@ -288,7 +328,7 @@ class Reader:
 
     def on_AnnAssign(self, node):
         if node.value:
-            self.store(node.target, self.value(node.value), node.value)
+            self.store(node.target, self.build(path(node.target), node.value), node.value)
 
     def on_AugAssign(self, node):
         value = self.value(node.value)
@@ -398,7 +438,7 @@ class Reader:
 
     def on_For(self, node):
         source = self.value(node.iter)
-        if self.top and self.is_long(node.iter):
+        if self.top and (self.is_long(node.iter) or self.gathers(node)):
             what = "range" if isinstance(node.iter, ast.Call) else "list"
             many = size(f"the {what} on line {node.lineno}")
             source = Value("list", many, item=Value("int", many) if what == "range" else source.item)
@@ -447,6 +487,16 @@ class Reader:
         if isinstance(node, ast.Call) and path(node.func) == "range":
             return any((number(a) or 0) > 10 for a in node.args)
         return isinstance(node, (ast.List, ast.Tuple)) and len(node.elts) > 3
+
+    def gathers(self, node):
+        """`for i in range(5): items.append(i)` builds data too."""
+        call = node.iter
+        if self.loops or not (isinstance(call, ast.Call) and path(call.func) == "range" and call.args):
+            return False
+        ends = [number(a) for a in call.args]
+        if None in ends or max(ends) < 2 or max(ends) in ALPHABETS:
+            return False
+        return any(v.kind in ("list", "str", "deque", "dict", "set") and pushes_to(node, name) and not self.remade(node, name) for name, v in self.values.items())
 
     def walks_links(self, node):
         """`for _ in range(k): curr = curr.next` can't outrun the list."""
@@ -763,9 +813,13 @@ class Reader:
         return Value(None, ONE)
 
     def of_List(self, node):
+        inside, before = self.deeper(), self.building
+        self.building = inside
         for item in node.elts:
             self.value(item)
-        return Value("list", ONE, item=self.value(node.elts[0], quiet=True) if node.elts else Value(None, ONE))
+        first = self.value(node.elts[0], quiet=True) if node.elts else Value(None, ONE)
+        self.building = before
+        return Value("list", ONE, item=first)
 
     def of_Tuple(self, node):
         parts = [self.value(item) for item in node.elts]
@@ -819,7 +873,7 @@ class Reader:
         a, b = self.value(node.left), self.value(node.right)
         if isinstance(node.op, ast.Mult) and "list" in (a.kind, b.kind) or isinstance(node.op, ast.Mult) and "str" in (a.kind, b.kind):
             row, times = (a, b) if a.kind in ("list", "str") else (b, a)
-            total = mul(row.size, times.size)
+            total = mul(row.size, self.length(node.right if row is a else node.left, times.size))
             self.spend(total, node.lineno, "this fills {} places", total)
             self.make(total, node.lineno, "this makes {} places", total)
             return Value(row.kind, total, item=row.item)
@@ -876,16 +930,19 @@ class Reader:
 
     def comprehension(self, node, element):
         outer = dict(self.values)
+        building = self.building
         total = ONE
         first = self.value(node.generators[0].iter)  # worked out once, before it starts
         self.tallies.append(Tally())
+        self.building = None  # a second `for` only makes this one longer
         for i, part in enumerate(node.generators):
             source = self.value(part.iter) if i else first
             total = mul(total, source.size)
             self.bind(part.target, source)
             for test in part.ifs:
                 self.value(test)
-        item = self.value(element)
+        item = self.value_as(building and f"{building}[]", element) if self.builds(element) else self.value(element)
+        self.building = building
         inner = self.tallies.pop()
         reason = (node.lineno, "this goes through {} items", (total,))
         self.tally.spend(total, [reason])
@@ -927,6 +984,8 @@ class Reader:
         short = node.func.attr if method else name or ""
         target = self.program.find(self, node)
         if target:
+            if method and isinstance(node.func.value, ast.Call):
+                self.value(node.func.value)  # Bag([1, 2]).total() makes the bag first
             return self.call(node, *target)
         if name in self.program.classes:
             return self.construct(node, name)
@@ -936,7 +995,9 @@ class Reader:
             result = self.on_method(node, short, holder, path(node.func.value))
             if result is not None:
                 return result
-        values = [self.value(a) for a in node.args]
+        # sum(range(10)) isn't data, whatever it's a part of.
+        building = self.building if short in MADE or short in LAZY or short == "range" else None
+        values = [self.value_as(building, a) for a in node.args]
         for keyword in node.keywords:
             self.value(keyword.value)
         first = values[0] if values else Value()
@@ -944,6 +1005,8 @@ class Reader:
 
         if short == "range":
             ends = [v.size for v in values[:2]][::-1]  # the end matters more than the start
+            if building and node.args and all(number(a) is not None for a in node.args):
+                ends = [self.length(node.args[min(1, len(node.args) - 1)], ONE)]
             return Value("iter", max(ends, key=score) if ends else ONE, item=Value("int", max(ends, key=score) if ends else ONE))
         if short == "len":
             return Value("int", first.size)
@@ -1087,9 +1150,11 @@ class Reader:
         return holder.size if holder.size != ONE else self.main
 
     def construct(self, node, name):
-        values = [self.value(a) for a in node.args]
-        big = [v for v in values if v.size != ONE and v.kind in ("node", None, "none") and not (v.name or "").endswith("[]")]
         cls = self.program.classes[name]
+        start = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
+        params = [a.arg for a in start.args.args[1:]] if start else []
+        values = [self.build(params[i] if i < len(params) else None, a) for i, a in enumerate(node.args)]
+        big = [v for v in values if v.size != ONE and v.kind in ("node", None, "none") and not (v.name or "").endswith("[]")]
         linked = any(isinstance(n, ast.Attribute) and n.attr in NEXT | SIDES | KIDS for n in ast.walk(cls))
         if linked and self.loops:
             self.grow(f"new {name}", ONE, node.lineno)
@@ -1099,12 +1164,12 @@ class Reader:
 
     def call(self, node, function, owner, reader):
         """A call to one of the program's own functions."""
-        args = [self.value(a) for a in node.args]
-        named = {k.arg: self.value(k.value) for k in node.keywords}
         spec = function.args
         params = [a.arg for a in spec.args]
         if owner and params:
             params = params[1:]
+        args = [self.build(params[i] if i < len(params) else None, a) for i, a in enumerate(node.args)]
+        named = {k.arg: self.build(k.arg, k.value) for k in node.keywords}
         if self.program.is_busy(function):
             busy = self.program.busy[id(function)]
             if function is busy.function and self.within(busy):
@@ -1281,6 +1346,7 @@ class Program:
             main = around[0] if around else main
         main = main or (size(params[0]) if params else outer.main if outer else size("n"))
         reader = Reader(self, values, function, owner, outer, main)
+        reader.top = function.name == "main" and not params and not owner  # the main program, in a function
         self.busy[id(function)] = reader
         reader.block(function.body)
         del self.busy[id(function)]
@@ -1874,7 +1940,8 @@ def guess(source):
             return tuple(replace(cost, sizes) for cost in costs), sizes
         bases = list(dict.fromkeys(n.rstrip("^[]") for n in found))
         plain = [b for b in bases if b not in graphs and not b.startswith("max(")]
-        if len(plain) < 2 or all(len(cost) == 1 for cost in costs):
+        together = any(len({n.rstrip("[]") for n, (_, times, _) in term if times} & set(plain)) > 1 for cost in costs for term in cost)
+        if len(plain) < 2 or together or all(len(cost) == 1 for cost in costs):
             return costs, {}
         sizes = {b + end: size("the data" + end) for b in plain for end in ("", "^", "[]", "[][]")}
         return tuple(replace(cost, sizes) for cost in costs), sizes

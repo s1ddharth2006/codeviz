@@ -1,10 +1,9 @@
 // The call stack, newest call on top, with each call's variables.
 
+import { functionName } from "../blocks.js";
 import { TIME } from "../motion.js";
 import { show } from "../value.js";
-import { el, plural, setText } from "./dom.js";
-
-const title = (func) => (func === "<module>" ? "Main program" : func === "<lambda>" ? "lambda" : func);
+import { badge, el, plural, setText } from "./dom.js";
 
 export class Stack {
   constructor(list) {
@@ -42,7 +41,7 @@ export class Stack {
       [...now.stack].reverse().forEach((data, position) => {
         let frame = this.frames.get(data.id);
         const isNew = !frame;
-        if (isNew) frame = this.addFrame(data);
+        if (isNew) frame = this.addFrame(data, trace.slots);
         const settled = [...this.list.children].filter((c) => !("leaving" in c.dataset) && c !== this.hidden);
         if (settled[position] !== frame.root) this.list.insertBefore(frame.root, settled[position] ?? null);
         this.fill(frame, data, now, position === 0, isNew, step);
@@ -56,11 +55,11 @@ export class Stack {
     if (start && !wanted.has(before.stack.at(-1).id)) this.sendValue(show(before.value, before.heap), start, now, step);
   }
 
-  addFrame(data) {
-    const root = el("li", "frame");
+  addFrame(data, slots) {
+    const root = el("li", slots.has(data.func) ? `frame slot-${slots.get(data.func)}` : "frame");
     const head = el("div", "frame-head");
     const line = el("span", "frame-line");
-    head.append(el("span", "", title(data.func)), line);
+    head.append(badge(slots.get(data.func)), el("span", "frame-name", functionName(data.func)), line);
     const locals = el("div", "locals");
     root.append(head, locals);
     const frame = { root, head, line, locals, rows: new Map() };

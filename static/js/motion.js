@@ -4,8 +4,9 @@
 const { gsap, Flip } = window;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-export const EASE = "power2.out";
-export const TIME = { line: 160, pointer: 240, swap: 360, flash: 400, call: 220, return: 300, link: 300 };
+export const EASE = "power3.out"; // off quickly, then settles
+export const CROSS = "sine.inOut"; // for two things changing places
+export const TIME = { line: 220, pointer: 320, swap: 480, flash: 520, call: 280, return: 360, link: 380 };
 
 let speed = 1;
 let current = null;
@@ -44,11 +45,11 @@ class Step {
   }
 
   /** Call `draw` with progress from 0 to 1. */
-  run(draw, ms, done) {
+  run(draw, ms, done, ease = EASE) {
     if (!this.animate) { draw(1); done?.(); return; }
     const state = { p: 0 };
     draw(0);
-    this.timeline.to(state, { p: 1, duration: seconds(ms), ease: EASE, onUpdate: () => draw(state.p), onComplete: done }, 0);
+    this.timeline.to(state, { p: 1, duration: seconds(ms), ease, onUpdate: () => draw(state.p), onComplete: done }, 0);
   }
 
   enter(element, ms = TIME.call, from = {}) {
@@ -60,9 +61,10 @@ class Step {
     this.timeline.to(element, { opacity: 0, ...to, duration: seconds(ms), ease: EASE, onComplete: () => element.remove() }, 0);
   }
 
-  /** Show that a value changed: the accent, fading out. */
-  flash(element) {
+  /** Show that a value changed: the accent, fading out, while the new `text` rolls in. */
+  flash(element, text) {
     if (!this.animate) return;
+    if (text) this.timeline.from(text, { y: 14, opacity: 0, duration: seconds(TIME.pointer), ease: EASE, clearProps: "transform,opacity" }, 0);
     const layer = document.createElement("span");
     layer.className = "flash";
     element.append(layer);

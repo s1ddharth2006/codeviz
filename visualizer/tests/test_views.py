@@ -29,10 +29,18 @@ class PageTests(TestCase):
                 self.assertIn(f"connect-src {settings.PYODIDE_URL}", policy)
                 self.assertNotIn("connect-src 'self'", policy)
 
+    @override_settings(WHITENOISE_USE_FINDERS=True, WHITENOISE_AUTOREFRESH=True)
+    def test_a_second_visit_keeps_the_workers_own_policy(self):
+        url = "/static/js/worker.js"
+        changed = Client().get(url)["Last-Modified"]
+        again = Client().get(url, headers={"If-Modified-Since": changed})
+        self.assertEqual(again.status_code, 304)
+        self.assertNotIn("Content-Security-Policy", again)
+
     def test_every_outside_file_is_pinned_and_checked(self):
         page = self.client.get("/").content.decode()
         tags = [t for t in re.findall(r"<(?:script|link)[^>]*>", page) if "cdn.jsdelivr.net" in t]
-        self.assertGreaterEqual(len(tags), 8)
+        self.assertGreaterEqual(len(tags), 7)
         for tag in tags:
             self.assertRegex(tag, r"@\d+\.\d+\.\d+/")
             self.assertIn("integrity=", tag)

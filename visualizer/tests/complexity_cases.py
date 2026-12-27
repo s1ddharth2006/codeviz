@@ -3,6 +3,7 @@
 test_complexity.py checks the guesses for them. They came in three rounds, each
 answered before the guesser had seen it. On the last round's first try it got 26 of
 30 times and 25 of 30 spaces right, which is a fair idea of how it does on new code.
+The ones at the end came later, from a bug report.
 """
 
 CASES = []
@@ -127,3 +128,337 @@ add("daily temperatures", N, N, "def daily(t):\n    ans = [0] * len(t)\n    st =
 add("shell sort", (N2, "O(n^2 log n)"), N1, "def shell(a):\n    gap = len(a) // 2\n    while gap > 0:\n        for i in range(gap, len(a)):\n            x = a[i]\n            j = i\n            while j >= gap and a[j - gap] > x:\n                a[j] = a[j - gap]\n                j -= gap\n            a[j] = x\n        gap //= 2\n    return a")
 add("list comprehension squares", N, N, "nums = [1, 2, 3, 4]\nsquares = [n * n for n in nums if n % 2]\nprint(squares)")
 add("simple class loop", N, N, "class Basket:\n    def __init__(self):\n        self.items = []\n    def add(self, item):\n        self.items.append(item)\n    def total(self):\n        t = 0\n        for price in self.items:\n            t += price\n        return t")
+
+
+# Data the main program builds itself, which it once took for a fixed size.
+
+add("copy twice as long", "O(n)", "O(n)", """
+a=[i for i in range(1,10)]
+
+b=[]
+
+for i in range(2*len(a)):
+    b.append(i)
+    
+print(a is b)
+""")
+add("built: list(range)", "O(n)", "O(n)", """
+a = list(range(10))
+for x in a:
+    print(x)
+""")
+add("built: repeat", "O(n)", "O(n)", """
+a = [0] * 10
+for i in range(len(a)):
+    a[i] = i
+""")
+add("built: random", "O(n log n)", "O(n)", """
+import random
+a = [random.randint(1, 9) for _ in range(20)]
+a.sort()
+print(a)
+""")
+add("built: nested pairs", "O(n^2)", "O(n)", """
+a = [i for i in range(10)]
+c = 0
+for x in a:
+    for y in a:
+        c += x * y
+print(c)
+""")
+add("built: into function", "O(n)", "O(n)", """
+def total(nums):
+    s = 0
+    for n in nums:
+        s += n
+    return s
+print(total([i * 2 for i in range(8)]))
+""")
+add("built: dict comp", "O(n)", "O(n)", """
+d = {i: i * i for i in range(10)}
+for k in d:
+    print(k, d[k])
+""")
+add("built: set", "O(n)", "O(n)", """
+s = set(range(10))
+t = []
+for x in s:
+    t.append(x)
+""")
+add("built: copy", "O(n)", "O(n)", """
+a = [i for i in range(10)]
+b = a[:]
+print(sum(b))
+""")
+add("built: two lists", "O(n * m)", "O(n + m)", """
+a = [i for i in range(10)]
+b = [i for i in range(5)]
+for x in a:
+    for y in b:
+        print(x, y)
+""")
+add("built: grown by loop", "O(n)", "O(n)", """
+a = []
+for i in range(10):
+    a.append(i)
+for x in a:
+    print(x)
+""")
+add("built: literal", "O(n)", "O(n)", """
+a = [3, 1, 2]
+b = []
+for x in a:
+    b.append(x)
+""")
+add("built: named n", "O(n)", "O(n)", """
+n = 10
+a = [i for i in range(n)]
+for x in a:
+    print(x)
+""")
+add("built: plain loop", "O(1)", "O(1)", """
+for i in range(10):
+    print(i)
+""")
+add("built: grid", "O(n * m)", "O(n * m)", """
+g = [[0] * 4 for _ in range(4)]
+for row in g:
+    for x in row:
+        print(x)
+""")
+add("built: inside fn const", "O(1)", "O(1)", """
+def f():
+    a = [0] * 26
+    for i in range(26):
+        a[i] = i
+    return a
+f()
+""")
+add("built: count letters", "O(n)", "O(1)", """
+def count(s):
+    c = [0] * 26
+    for ch in s:
+        c[ord(ch) - 97] += 1
+    return c
+print(count("hello"))
+""")
+add("built: string", "O(n)", "O(n)", """
+s = "ab" * 5
+for ch in s:
+    print(ch)
+""")
+add("built: tuple gen", "O(n)", "O(n)", """
+t = tuple(i for i in range(10))
+print(max(t))
+""")
+add("built: append while", "O(n)", "O(n)", """
+a = [i for i in range(6)]
+b = []
+while len(b) < 2 * len(a):
+    b.append(0)
+""")
+add("built: squares even", "O(n)", "O(n)", """
+nums = list(range(1, 21))
+evens = [n for n in nums if n % 2 == 0]
+print(sum(evens))
+""")
+add("built: reverse copy", "O(n)", "O(n)", """
+x = [i * i for i in range(12)]
+y = []
+for i in range(len(x) - 1, -1, -1):
+    y.append(x[i])
+print(y)
+""")
+add("built: half loop", "O(n)", "O(n)", """
+a = [0] * 100
+for i in range(len(a) // 2):
+    a[i] = 1
+""")
+add("built: bubble on comp", "O(n^2)", "O(n)", """
+arr = [9 - i for i in range(9)]
+for i in range(len(arr)):
+    for j in range(len(arr) - 1):
+        if arr[j] > arr[j + 1]:
+            arr[j], arr[j + 1] = arr[j + 1], arr[j]
+print(arr)
+""")
+add("built: halving", "O(n)", "O(n)", """
+a = [i for i in range(64)]
+n = len(a)
+while n > 1:
+    n //= 2
+print(n)
+""")
+add("built: matrix sum", "O(n * m)", "O(n * m)", """
+m = [[i * j for j in range(5)] for i in range(5)]
+t = 0
+for i in range(len(m)):
+    for j in range(len(m[0])):
+        t += m[i][j]
+print(t)
+""")
+add("built: dict count", "O(n)", "O(n)", """
+words = ["a", "b"] * 6
+count = {}
+for w in words:
+    count[w] = count.get(w, 0) + 1
+print(count)
+""")
+add("built: sorted built", "O(n log n)", "O(n)", """
+data = [7 * i % 11 for i in range(11)]
+print(sorted(data)[:3])
+""")
+add("built: search fn", "O(n)", "O(n)", """
+def find(items, x):
+    for i in range(len(items)):
+        if items[i] == x:
+            return i
+    return -1
+print(find(list(range(50)), 30))
+""")
+add("built: in list loop", "O(n * m)", "O(n + m)", """
+a = [i for i in range(9)]
+b = [i for i in range(9)]
+c = [x for x in a if x in b]
+print(c)
+""")
+add("built: zip two", "O(n)", "O(n)", """
+a = [1] * 5
+b = [2] * 5
+for x, y in zip(a, b):
+    print(x + y)
+""")
+add("built: join text", "O(n)", "O(n)", """
+s = "".join(chr(97 + i) for i in range(20))
+print(s[::-1])
+""")
+add("built: main fn", "O(n)", "O(n)", """
+def main():
+    a = [i for i in range(10)]
+    b = []
+    for i in range(2 * len(a)):
+        b.append(i)
+    print(a is b)
+main()
+""")
+add("built: main literal", "O(n)", "O(1)", """
+def main():
+    a = [4, 2, 7]
+    t = 0
+    for x in a:
+        t += x
+    print(t)
+main()
+""")
+add("built: no data", "O(1)", "O(1)", """
+x = 5
+y = x * 2
+print(x + y)
+""")
+add("built: max once", "O(n)", "O(n)", """
+a = [3] * 7
+print(a[0])
+""")
+add("built: sum of range", "O(1)", "O(1)", """
+print(sum(range(10)))
+""")
+add("built: if name main", "O(n)", "O(n)", """
+if __name__ == "__main__":
+    a = [i for i in range(10)]
+    for x in a:
+        print(x)
+""")
+add("built: walrus free", "O(n)", "O(n)", """
+stack = []
+for ch in "(())":
+    if ch == "(":
+        stack.append(ch)
+    else:
+        stack.pop()
+print(not stack)
+""")
+add("built: class use", "O(n)", "O(n)", """
+class Bag:
+    def __init__(self, items):
+        self.items = items
+    def total(self):
+        t = 0
+        for i in self.items:
+            t += i
+        return t
+print(Bag([i for i in range(10)]).total())
+""")
+add("built: pairs", "O(n * m)", "O(n * m)", """
+x = [i for i in range(6)]
+y = [i for i in range(4)]
+pairs = []
+for a in x:
+    for b in y:
+        pairs.append((a, b))
+print(pairs)
+""")
+add("built: filter then sort", "O(n log n)", "O(n)", """
+def main():
+    nums = [i % 7 for i in range(30)]
+    small = [n for n in nums if n < 4]
+    small.sort()
+    print(small)
+
+if __name__ == "__main__":
+    main()
+""")
+add("built: triangle", "O(n^2)", "O(1)", """
+rows = 5
+for i in range(rows):
+    for j in range(i + 1):
+        print("*", end="")
+    print()
+""")
+add("built: two pointer", "O(n)", "O(n)", """
+a = list(range(20))
+i, j = 0, len(a) - 1
+while i < j:
+    a[i], a[j] = a[j], a[i]
+    i += 1
+    j -= 1
+""")
+add("built: set lookup", "O(n)", "O(n)", """
+a = [i for i in range(10)]
+s = set(a)
+hits = 0
+for x in a:
+    if x in s:
+        hits += 1
+print(hits)
+""")
+add("built: letters", "O(n)", "O(1)", """
+text = input()
+seen = [0] * 26
+for ch in text:
+    seen[ord(ch) - 97] += 1
+print(max(seen))
+""")
+add("built: deque", "O(n)", "O(n)", """
+from collections import deque
+q = deque(range(10))
+while q:
+    print(q.popleft())
+""")
+add("built: nested copy", "O(n^2)", "O(n)", """
+a = [0] * 8
+for i in range(len(a)):
+    b = a[:]
+print(b)
+""")
+add("built: prime list", "O(n^2)", "O(n)", """
+primes = []
+for n in range(2, 50):
+    if all(n % p for p in primes):
+        primes.append(n)
+print(primes)
+""")
+add("built: identity", "O(1)", "O(1)", """
+a = [1, 2, 3]
+b = a
+print(a is b)
+""")

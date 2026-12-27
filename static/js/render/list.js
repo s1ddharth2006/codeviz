@@ -1,15 +1,15 @@
 // Linked lists: a value beside a link compartment, the way textbooks draw them.
 
 import { isRef } from "../value.js";
-import { el, plural, setText } from "./dom.js";
+import { SQUARE, el, plural, setText, squares } from "./dom.js";
 import { NodeFigure } from "./nodes.js";
 
-const LINK = 24;
-const GAP = 36;
-const HEIGHT = 36;
-const LABEL = 16;
-const BELOW = 40; // room under a row for links that go backwards
-const BELOW_DOUBLE = 60;
+const LINK = SQUARE;
+const GAP = 2 * SQUARE;
+const HEIGHT = 2 * SQUARE;
+const LABEL = SQUARE;
+const BELOW = 2 * SQUARE; // room under a row for links that go backwards
+const BELOW_DOUBLE = 3 * SQUARE;
 
 export class ListFigure extends NodeFigure {
   constructor() {
@@ -21,11 +21,11 @@ export class ListFigure extends NodeFigure {
   update(figure, step, width) {
     const { lanes, heap, links, back, labelRows, textLength, refs } = figure;
     this.back = back;
-    this.valueWidth = Math.max(40, Math.ceil(Math.min(textLength, 12) * 8.5) + 18);
+    this.valueWidth = Math.max(2 * SQUARE, squares(Math.min(textLength, 12) * 9.6 + 18));
     this.nodeWidth = this.valueWidth + LINK * (back ? 2 : 1);
     const pitch = this.nodeWidth + GAP;
     const columns = Math.max(1, Math.floor((width + GAP) / pitch));
-    const top = labelRows * LABEL + 4;
+    const top = labelRows * LABEL;
     const rowHeight = top + HEIGHT + (back ? BELOW_DOUBLE : BELOW);
 
     const spots = new Map();
@@ -73,7 +73,7 @@ export class ListFigure extends NodeFigure {
   middle(x) { return x + (this.back ? LINK : 0) + this.valueWidth / 2; }
 
   labelSpot({ x, y }, nth, name) {
-    return { x: this.middle(x) - Math.min(name.length * 3.6, this.middle(0)), y: y - LABEL * (nth + 1) - 2 };
+    return { x: this.middle(x) - Math.min(name.length * 3.9 + 7, this.middle(0)), y: y - LABEL * (nth + 1) + 1 };
   }
 
   path({ from, to, back }, a, b) {
@@ -83,7 +83,7 @@ export class ListFigure extends NodeFigure {
     const sameRow = target.y === origin.y;
     // Between neighbours, next runs along the top and prev comes back below it.
     const out = back ? a.x + LINK / 2 : a.x + w - LINK / 2;
-    const lane = !this.back ? HEIGHT / 2 : back ? HEIGHT - 11 : 11;
+    const lane = !this.back ? HEIGHT / 2 : back ? HEIGHT - 13 : 13;
     if (sameRow && target.x - origin.x === (back ? -this.pitch : this.pitch)) {
       const end = { x: back ? b.x + w + 1 : b.x - 1, y: b.y + lane };
       return { d: `M${out} ${a.y + lane}L${end.x} ${end.y}`, end, angle: back ? 180 : 0 };

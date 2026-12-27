@@ -29,7 +29,7 @@ class SiteTests(SimpleTestCase):
         return dict(d.strip().split(" ", 1) for d in html.unescape(content).split(";"))
 
     def test_it_works_in_any_folder(self):
-        addresses = re.findall(r'(?:href|src|data-(?:worker|tracer|growth|complexity|completer|complete|frame))="([^"#]+)"', self.page)
+        addresses = re.findall(r'(?:href|src|data-(?:worker|tracer|growth|complexity|grow|completer|complete|frame))="([^"#]+)"', self.page)
         ours = [a for a in addresses if not a.startswith("https://cdn.jsdelivr.net/")]
         self.assertGreater(len(ours), 40)
         for address in ours:

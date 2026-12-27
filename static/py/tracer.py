@@ -15,6 +15,7 @@ How values are written:
 
 import ast
 import builtins
+import contextlib
 import dis
 import inspect
 import io
@@ -837,6 +838,33 @@ def _seed(seed):
 # --- Running -----------------------------------------------------------------------
 
 
+@contextlib.contextmanager
+def stand_ins(source, typed, output, clock, seed=None):
+    """Put our input, output, clock and event loop in place, and take them away
+    again after. Gives the module to run the program in."""
+    module = types.ModuleType("__main__")
+    module.__dict__["__builtins__"] = {
+        **vars(builtins), "input": typed.input, "__pass_on_stops__": _pass_on_stops,
+    }
+    saved = sys.stdout, sys.stderr, sys.stdin, sys.modules.get("__main__")
+    restore_asyncio = _install_asyncio() if "asyncio" in source else None
+    if seed is not None:
+        _seed(seed)
+    clock.install()
+    sys.stdout = sys.stderr = output
+    sys.stdin = typed
+    sys.modules["__main__"] = module
+    try:
+        yield module
+    finally:
+        clock.restore()
+        if restore_asyncio:
+            restore_asyncio()
+        sys.stdout, sys.stderr, sys.stdin = saved[:3]
+        if saved[3] is not None:
+            sys.modules["__main__"] = saved[3]
+
+
 def run(source, inputs=(), ended=False, seed=None):
     """Run `source` and return its steps, printed output and any error.
 
@@ -930,42 +958,26 @@ def run(source, inputs=(), ended=False, seed=None):
         steps.append(step)
         return trace
 
-    module = types.ModuleType("__main__")
-    module.__dict__["__builtins__"] = {
-        **vars(builtins), "input": typed.input, "__pass_on_stops__": _pass_on_stops,
-    }
-    saved = sys.stdout, sys.stderr, sys.stdin, sys.modules.get("__main__"), sys.gettrace()
-    restore_asyncio = _install_asyncio() if "asyncio" in source else None
-    if seed is not None:
-        _seed(seed)
-    clock.install()
-    sys.stdout = sys.stderr = output
-    sys.stdin = typed
-    sys.modules["__main__"] = module
-    try:
-        sys.settrace(trace)
-        exec(code, module.__dict__)
-    except StopRun as stop:
-        title, explain = stop.args
-        line = steps[-1]["line"] if steps else None
-        if not typed.wanted:
-            result["error"] = {"kind": "limit", "title": title, "explain": explain, "line": line}
-    except SystemExit:
-        pass
-    except BaseException as exc:
-        sys.settrace(None)
-        result["error"] = _error(exc, _user_line(exc))
-        if crash and crash[0] is exc:
-            steps.append({**crash[1], "skipped": skipped})
-    finally:
-        sys.settrace(saved[4])
-        clock.restore()
-        if restore_asyncio:
-            restore_asyncio()
-        sys.stdout, sys.stderr, sys.stdin = saved[:3]
-        if saved[3] is not None:
-            sys.modules["__main__"] = saved[3]
-        recorder.frames.clear()
+    with stand_ins(source, typed, output, clock, seed) as module:
+        saved = sys.gettrace()
+        try:
+            sys.settrace(trace)
+            exec(code, module.__dict__)
+        except StopRun as stop:
+            title, explain = stop.args
+            line = steps[-1]["line"] if steps else None
+            if not typed.wanted:
+                result["error"] = {"kind": "limit", "title": title, "explain": explain, "line": line}
+        except SystemExit:
+            pass
+        except BaseException as exc:
+            sys.settrace(None)
+            result["error"] = _error(exc, _user_line(exc))
+            if crash and crash[0] is exc:
+                steps.append({**crash[1], "skipped": skipped})
+        finally:
+            sys.settrace(saved)
+            recorder.frames.clear()
 
     result["steps"] = steps
     result["stdout"] = output.text()
