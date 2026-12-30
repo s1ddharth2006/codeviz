@@ -4,7 +4,7 @@ Paste your own Python, watch it run line by line, and see exactly where it goes 
 
 **[Try it in your browser](https://s1ddharth2006.github.io/codeviz/)**. There's nothing to install.
 
-![Binary search and merge sort running step by step, each step explained in plain words. Then merge sort races bubble sort, and a chart shows how bubble sort grows](docs/demo.gif)
+![Someone predicts what binary search prints and gets it wrong. It runs step by step, then shows where the 8 came from. A second wrong answer is put down to thinking that a list was copied. Then a linked list is reversed, merge sort races bubble sort, and a chart shows how bubble sort grows](docs/demo.gif)
 
 - Step forwards and backwards, play, or drag along the timeline, which shows every call as a clip
 - Read what each line does in plain words, with its real values: "Is nums[5] equal to 56? It's 23, so no."
