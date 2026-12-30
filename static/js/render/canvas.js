@@ -2,7 +2,7 @@
 
 import { sceneAt } from "../scene.js";
 import { ArrayFigure, GridFigure } from "./array.js";
-import { el } from "./dom.js";
+import { el, topIn } from "./dom.js";
 import { GraphFigure } from "./graph.js";
 import { HeapFigure } from "./heap.js";
 import { ListFigure } from "./list.js";
@@ -57,22 +57,24 @@ export class Canvas {
         if (isNew) step.enter(figure.root);
       });
     });
-    this.follow(step);
+    // A picture that's still growing can be too short to scroll all the way.
+    if (!this.follow(step)) step.settled(() => this.follow(step));
   }
 
-  /** Scroll to what the current line touches, if it's out of sight. */
+  /** Scroll to what the current line touches, if it's out of sight. False if it can't get there yet. */
   follow(step) {
     const { host } = this;
-    if (host.scrollHeight <= host.clientHeight || getComputedStyle(host).overflowY === "visible") return;
-    const active = host.querySelector(".is-active");
-    if (!active) return;
-    const body = active.closest(".fig-body");
-    const top = body.offsetTop + (active._y ?? active.offsetTop);
-    const bottom = top + active.offsetHeight + 40; // and the labels under it
+    if (host.scrollHeight <= host.clientHeight || getComputedStyle(host).overflowY === "visible") return true;
+    const active = [...host.querySelectorAll(".is-active:not([data-leaving])")];
+    if (!active.length) return true;
+    const tops = active.map((box) => topIn(box.closest(".fig-body"), host) + (box._y ?? box.offsetTop));
+    const top = Math.min(...tops);
+    const bottom = Math.max(...active.map((box, i) => tops[i] + box.offsetHeight)) + 40; // and the labels under it
     const seen = host.clientHeight - this.covered;
     let target = host.scrollTop;
     if (top - 32 < target || bottom - top + 32 > seen) target = top - 32;
     else if (bottom > target + seen) target = bottom - seen;
     if (target !== host.scrollTop) host.scrollTo({ top: target, behavior: step.animate ? "smooth" : "auto" });
+    return target <= host.scrollHeight - host.clientHeight;
   }
 }

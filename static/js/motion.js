@@ -58,6 +58,7 @@ class Step {
 
   leave(element, ms = TIME.call, to = {}) {
     if (!this.animate) { element.remove(); return; }
+    element.dataset.leaving = "";
     this.timeline.to(element, { opacity: 0, ...to, duration: seconds(ms), ease: EASE, onComplete: () => element.remove() }, 0);
   }
 
@@ -69,6 +70,11 @@ class Step {
     layer.className = "flash";
     element.append(layer);
     this.timeline.fromTo(layer, { opacity: 0.55 }, { opacity: 0, duration: seconds(TIME.flash), ease: EASE, onComplete: () => layer.remove() }, 0);
+  }
+
+  /** Do something once things have glided into place, unless another step has begun by then. */
+  settled(then) {
+    if (this.animate) this.timeline.call(() => { if (current === this) then(); }, null, seconds(TIME.call));
   }
 
   /** Change the page, then glide whatever moved from its old place. */

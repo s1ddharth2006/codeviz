@@ -51,6 +51,7 @@ export class NodeFigure {
       node.root.style.width = `${this.nodeWidth}px`;
       node.root.style.height = `${this.nodeHeight}px`;
       node.root.classList.toggle("is-active", active.has(ref));
+      node.root._y = spot.y; // where it's going, for the canvas to scroll to
       this.dressNode?.(node, heap[ref], ref);
     }
 

@@ -38,3 +38,11 @@ export function badge(slot) {
   svg.append(use);
   return svg;
 }
+
+/** How far down `node` is inside `host`, wherever it's scrolled to. offsetTop alone isn't enough: anything
+    with a transform, such as a figure that's still sliding, becomes what its insides are measured from. */
+export function topIn(node, host) {
+  let top = 0;
+  for (let at = node; at && at !== host; at = at.offsetParent) top += at.offsetTop;
+  return top;
+}

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { matchByValue } from "../../static/js/diff.js";
 import { EXAMPLES, openingStep } from "../../static/js/examples.js";
 import { graphLayout, heapSpot, spreadLayout } from "../../static/js/layout.js";
+import { topIn } from "../../static/js/render/dom.js";
 import { sceneAt } from "../../static/js/scene.js";
 import { buildTrace } from "../../static/js/trace.js";
 
@@ -291,4 +292,11 @@ test("each example shows the pictures it should", () => {
     assert.equal(t.skipped, 0, `${id} fits in the steps recorded`);
     assert.ok(t.steps.length < 700, `${id} is short enough to follow: ${t.steps.length} steps`);
   }
+});
+
+test("a box is as far down while its figure slides as when it's still", () => {
+  const host = { offsetTop: 90, offsetParent: null };
+  const figure = { offsetTop: 445, offsetParent: host };
+  assert.equal(topIn({ offsetTop: 475, offsetParent: host }, host), 475);
+  assert.equal(topIn({ offsetTop: 30, offsetParent: figure }, host), 475); // the figure has a transform
 });
