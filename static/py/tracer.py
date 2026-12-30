@@ -11,6 +11,10 @@ How values are written:
     5, None                         ints and None, as they are
     {"type": "str", "repr": "'a'"}  any other simple value
     {"ref": "o1"}                   something stored in the snapshot's heap
+
+A step has `raised` if an exception cut short the line its frame was on before,
+even one that was caught. It's "StopIteration" for those, which aren't shown, and
+true for any other.
 """
 
 import ast
@@ -20,10 +24,16 @@ import dis
 import inspect
 import io
 import json
+import math  # noqa: F401 (so that _Undo knows it before a program can change it)
+import os
+import random
 import sys
 import time
 import types
 from collections import deque
+
+# A copy of its own, so a program that changes what `len` does can't change it here.
+__builtins__ = dict(vars(builtins))
 
 FILENAME = "<user>"
 
@@ -346,8 +356,14 @@ def _plain(obj):
     return obj
 
 
+def _is(obj, kinds):
+    """isinstance() goes by what an object says its class is, which can be the
+    visitor's own code. This goes by what it is."""
+    return issubclass(type(obj), kinds)
+
+
 def _is_user_object(obj):
-    return type(obj).__module__ == "__main__" and not isinstance(obj, (type, BaseException))
+    return type(obj).__module__ == "__main__" and not _is(obj, (type, BaseException))
 
 
 class _Recorder:
@@ -375,6 +391,12 @@ class _Recorder:
         kind = type(v)
         if v is None:
             return None
+        try:
+            return self.described(v, kind)
+        except Exception:  # an object can lie about its class, or fail when asked
+            return {"type": "object", "repr": f"<{kind.__name__}>"}
+
+    def described(self, v, kind):
         if kind is int:
             if -SAFE_INT < v < SAFE_INT:
                 return v
@@ -385,7 +407,7 @@ class _Recorder:
         if kind in (str, bytes):
             return {"type": kind.__name__, "repr": _short(repr(v[: MAX_REPR + 1]))}
         if (
-            isinstance(v, (list, tuple, dict, set, frozenset, deque))
+            _is(v, (list, tuple, dict, set, frozenset, deque))
             or _is_user_object(v)
             or _is_array(v)
         ):
@@ -394,35 +416,35 @@ class _Recorder:
                 self.queued.add(ref)
                 self.queue.append((ref, v, self.depth + 1))
             return {"ref": ref}
-        if isinstance(v, (types.FunctionType, types.MethodType, types.BuiltinFunctionType)):
+        if _is(v, (types.FunctionType, types.MethodType, types.BuiltinFunctionType)):
             return {"type": "function", "repr": f"{v.__name__}()"}
-        if isinstance(v, type):
+        if _is(v, type):
             return {"type": "class", "repr": f"class {v.__name__}"}
-        if isinstance(v, types.GeneratorType):
+        if _is(v, types.GeneratorType):
             return {"type": "generator", "repr": f"generator {v.__name__}()"}
-        if isinstance(v, types.CoroutineType):
+        if _is(v, types.CoroutineType):
             return {"type": "coroutine", "repr": f"coroutine {v.__name__}()"}
         if kind.__module__.startswith("pandas") and hasattr(v, "shape"):
             size = " x ".join(str(n) for n in v.shape)  # printing one at every step is slow
             return {"type": kind.__name__, "repr": f"{kind.__name__} {size}"}
-        try:
-            return {"type": kind.__name__, "repr": _short(" ".join(repr(v).split()))}
-        except Exception:
-            return {"type": kind.__name__, "repr": f"<{kind.__name__}>"}
+        # Never the visitor's own __repr__, which is code that would run at the wrong time.
+        own = _is(v, BaseException) and kind.__module__ == "__main__"
+        text = BaseException.__repr__(v) if own else repr(v)
+        return {"type": kind.__name__, "repr": _short(" ".join(text.split()))}
 
     def contents(self, ref, obj):
         """The heap entry for one object."""
         room = max(0, min(MAX_ITEMS, self.budget)) if self.depth < MAX_DEPTH else 0
-        if isinstance(obj, dict):
+        if _is(obj, dict):
             size = dict.__len__(obj)
             pairs = [p for p, _ in zip(dict.items(obj), range(room))]
             entry = {
                 "type": "dict",
                 "items": [[self.value(k), self.value(v)] for k, v in pairs],
             }
-        elif isinstance(obj, (list, tuple, deque, set, frozenset)):
+        elif _is(obj, (list, tuple, deque, set, frozenset)):
             base = next(
-                b for b in (list, tuple, deque, set, frozenset) if isinstance(obj, b)
+                b for b in (list, tuple, deque, set, frozenset) if _is(obj, b)
             )
             size = base.__len__(obj)
             entry = {
@@ -476,6 +498,15 @@ class _Recorder:
         return self.frames.setdefault(frame, len(self.frames) + 1)
 
     def snapshot(self, frame, event, arg):
+        """One step. Describing a value can run some of the visitor's code, such as
+        the __repr__ of something inside it, so nothing is printed meanwhile."""
+        self.output.muted = True
+        try:
+            return self.step(frame, event, arg)
+        finally:
+            self.output.muted = False
+
+    def step(self, frame, event, arg):
         self.budget = MAX_VALUES
         self.queue, self.queued, self.depth = deque(), set(), 0
 
@@ -583,16 +614,21 @@ def _is_hidden(code):
 def _is_clutter(name, value, is_module):
     if name.startswith("__") or name.startswith("."):
         return True
-    return is_module and isinstance(
+    return is_module and _is(
         value,
         (types.FunctionType, types.BuiltinFunctionType, type, types.ModuleType),
     )
 
 
+def _is_at(frame, kind):
+    """Whether a frame is on an instruction whose name starts with `kind`."""
+    return dis.opname[frame.f_code.co_code[frame.f_lasti]].startswith(kind)
+
+
 def _is_yield(frame):
     if not frame.f_code.co_flags & (inspect.CO_GENERATOR | inspect.CO_COROUTINE):
         return False
-    return frame.f_code.co_code[frame.f_lasti] == dis.opmap["YIELD_VALUE"]
+    return _is_at(frame, "YIELD_VALUE")
 
 
 class _Output(io.TextIOBase):
@@ -602,12 +638,13 @@ class _Output(io.TextIOBase):
         self.parts = []
         self.units = 0  # Length as JavaScript counts it, for slicing on the page
         self.full = False
+        self.muted = False
 
     def writable(self):
         return True
 
     def write(self, text):
-        if not self.full:
+        if not self.full and not self.muted:
             kept = text
             if self.units + len(text) > MAX_OUTPUT:
                 kept = text[: MAX_OUTPUT - self.units] + "\n[Output cut here: too long]\n"
@@ -637,7 +674,7 @@ WINDOWED = ("tkinter", "_tkinter", "turtle", "pygame", "curses", "_curses")
 
 def _explain(exc):
     """One or two plain sentences about what the error usually means."""
-    message = str(exc)
+    message = _describe(exc)
     if isinstance(exc, IndentationError):
         return "The spaces at the start of this line don't match the lines around it."
     if isinstance(exc, SyntaxError):
@@ -826,10 +863,42 @@ def _install_asyncio():
     return restore
 
 
+class _Undo:
+    """Puts back what a program changed in Python itself. All programs run in the same
+    one, so after `builtins.print = None` nothing would ever print again."""
+
+    MODULES = (
+        "builtins", "sys", "math", "random", "time", "json", "os", "re", "copy", "string", "operator", "itertools",
+        "functools", "collections", "heapq", "bisect", "datetime", "statistics",
+    )
+    # These have a place of their own, or belong to Python.
+    SKIP = {"stdout", "stderr", "stdin", "modules", "path", "last_exc", "last_type", "last_value", "last_traceback"}
+
+    def __init__(self):
+        self.modules = {name: module for name, module in sys.modules.items() if name != "__main__"}
+        self.parts = {name: dict(vars(self.modules[name])) for name in self.MODULES if name in self.modules}
+        self.path, self.limit, self.folder = sys.path[:], sys.getrecursionlimit(), os.getcwd()
+
+    def undo(self):
+        for name, module in self.modules.items():
+            if sys.modules.get(name) is not module:
+                sys.modules[name] = module
+        for name, before in self.parts.items():
+            now = vars(self.modules[name])
+            for key, value in before.items():
+                public = name == "builtins" or not key.startswith("_")
+                if public and key not in self.SKIP and now.get(key, now) is not value:
+                    now[key] = value
+        for key in vars(builtins).keys() - self.parts["builtins"].keys():
+            del vars(builtins)[key]
+        sys.path[:] = self.path
+        sys.setrecursionlimit(self.limit)
+        with contextlib.suppress(OSError):  # the folder may be gone
+            os.chdir(self.folder)
+
+
 def _seed(seed):
     """Make random numbers repeat, so a program run again after input matches."""
-    import random
-
     random.seed(seed)
     if "numpy" in sys.modules:
         sys.modules["numpy"].random.seed(seed % 2**32)
@@ -842,6 +911,7 @@ def _seed(seed):
 def stand_ins(source, typed, output, clock, seed=None):
     """Put our input, output, clock and event loop in place, and take them away
     again after. Gives the module to run the program in."""
+    changes = _Undo()
     module = types.ModuleType("__main__")
     module.__dict__["__builtins__"] = {
         **vars(builtins), "input": typed.input, "__pass_on_stops__": _pass_on_stops,
@@ -863,13 +933,15 @@ def stand_ins(source, typed, output, clock, seed=None):
         sys.stdout, sys.stderr, sys.stdin = saved[:3]
         if saved[3] is not None:
             sys.modules["__main__"] = saved[3]
+        changes.undo()
 
 
-def run(source, inputs=(), ended=False, seed=None):
+def run(source, inputs=(), ended=False, seed=None, deepest=None):
     """Run `source` and return its steps, printed output and any error.
 
     `inputs` are the lines typed so far, and `ended` means there are no more. If
-    the program wants another, the result's `needs` says what it asked.
+    the program wants another, the result's `needs` says what it asked. `deepest` is
+    a lower limit for calls inside calls, for a browser that ran out of room.
     """
     result = {"steps": [], "stdout": "", "pointers": {}, "error": None, "needs": None, "skipped": 0}
     try:
@@ -892,6 +964,7 @@ def run(source, inputs=(), ended=False, seed=None):
     now = clock.saved["monotonic"]  # the real one, whatever the program sleeps
     deadline = now() + MAX_SECONDS
     raising = set()  # frames an exception is passing through
+    unfinished = {}  # frames whose latest line an exception cut short -> what `raised` will say
     last_exception = None
     last_line = {}  # frame -> line it was on
     skipped = 0  # steps run but not recorded, once there are MAX_STEPS
@@ -904,6 +977,7 @@ def run(source, inputs=(), ended=False, seed=None):
         if event == "call":
             return trace
         if event == "exception":
+            unfinished[frame] = "StopIteration" if isinstance(arg[1], StopIteration) else True
             # Loops use StopIteration to finish normally, so it isn't news.
             if isinstance(arg[1], (StopIteration, StopAsyncIteration, GeneratorExit)):
                 return trace
@@ -917,7 +991,11 @@ def run(source, inputs=(), ended=False, seed=None):
             if frame in raising:
                 raising.discard(frame)
                 if arg is None:
+                    unfinished.pop(frame, None)
                     return trace
+            if arg is None and unfinished.get(frame) == "StopIteration" and not _is_at(frame, "RETURN"):
+                unfinished.pop(frame)  # one that's on its way out, and not the end of a loop
+                return trace
             if _is_yield(frame):
                 event = "await" if frame.f_code.co_flags & inspect.CO_COROUTINE else "yield"
         elif event == "line":
@@ -953,6 +1031,8 @@ def run(source, inputs=(), ended=False, seed=None):
                 "The program was still running. Try it with a smaller input.",
             )
         step = recorder.snapshot(frame, event, arg)
+        if frame in unfinished:
+            step["raised"] = unfinished.pop(frame)
         if skipped:
             step["skipped"] = skipped
         steps.append(step)
@@ -960,9 +1040,22 @@ def run(source, inputs=(), ended=False, seed=None):
 
     with stand_ins(source, typed, output, clock, seed) as module:
         saved = sys.gettrace()
+        if deepest:
+            set_limit = sys.setrecursionlimit
+            set_limit(deepest)
+            sys.setrecursionlimit = lambda limit: set_limit(min(limit, deepest))  # stand_ins puts both back
         try:
             sys.settrace(trace)
             exec(code, module.__dict__)
+            if sys.gettrace() is not trace and steps:
+                # Python stops telling us about steps once there's no room left to
+                # record one, even if the program catches that error and carries on.
+                steps[-1] = {**steps[-1], "out": output.units}
+                result["error"] = {
+                    "kind": "limit", "title": f"Only the first {len(steps):,} steps could be recorded", "line": steps[-1]["line"],
+                    "explain": "Python stops reporting them if a program calls itself too deeply, or turns tracing off. "
+                    "It still ran to the end, and all its output is shown.",
+                }
         except StopRun as stop:
             title, explain = stop.args
             line = steps[-1]["line"] if steps else None
@@ -973,6 +1066,8 @@ def run(source, inputs=(), ended=False, seed=None):
         except BaseException as exc:
             sys.settrace(None)
             result["error"] = _error(exc, _user_line(exc))
+            if deepest and isinstance(exc, RecursionError):
+                result["error"]["explain"] = "It called itself more times than a web page can follow. Check that the stopping case is reached."
             if crash and crash[0] is exc:
                 steps.append({**crash[1], "skipped": skipped})
         finally:
@@ -1000,6 +1095,6 @@ def compact(result):
     return {**result, "steps": steps}
 
 
-def run_json(source, inputs="[]", ended=False, seed=None):
-    result = run(source, json.loads(inputs), ended, seed)
+def run_json(source, inputs="[]", ended=False, seed=None, deepest=None):
+    result = run(source, json.loads(inputs), ended, seed, deepest)
     return json.dumps(compact(result), separators=(",", ":"))

@@ -5,7 +5,7 @@ html { background: var(--bg); }
 
 body {
   margin: 0;
-  height: 100dvh;
+  height: max(100dvh, 560px); /* a shorter window scrolls, as there'd be no room for the code */
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--gap);
@@ -380,11 +380,16 @@ li.CodeMirror-hint-active .suggest-kind { color: inherit; }
 /* --- Stage: where the data is drawn --- */
 
 .stage { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.now { flex: none; display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 6px 24px 2px; font-size: var(--t16); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The caption. Its height never changes with what it says, so nothing below it moves. */
+.now { --lamp: var(--accent); container-type: inline-size; flex: none; display: flex; gap: 11px; padding: 10px 24px 2px; line-height: 22px; }
+.now-text { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); --lines: 2; min-width: 0; height: calc(var(--lines) * 22px); overflow: hidden; overflow-wrap: anywhere; font-size: var(--t16); font-weight: 650; }
+@container (max-width: 620px) { .now-text { --lines: 3; } }
+@container (max-width: 420px) { .now-text { --lines: 4; } }
+.now-line { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* A lamp: cyan while it's going, lime once it's done, red if it went wrong. */
-.now:not(:empty)::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; --lamp: var(--accent); background: var(--lamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 20%, transparent), 0 0 16px var(--lamp); transition: background-color 200ms, box-shadow 200ms; }
-.now[data-state="done"]::before { --lamp: var(--ok); }
-.now[data-state="bad"]::before { --lamp: var(--bad); }
+.now:has(.now-text:not(:empty))::before { content: ""; flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 20%, transparent), 0 0 16px var(--lamp); transition: background-color 200ms, box-shadow 200ms; }
+.now[data-state="done"] { --lamp: var(--ok); }
+.now[data-state="bad"] { --lamp: var(--bad); }
 
 .canvas {
   position: relative; flex: 1; min-height: 0; overflow: auto;

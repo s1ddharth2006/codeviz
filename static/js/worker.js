@@ -5,7 +5,11 @@
 let python = null;
 let runJson = null;
 let guessJson = null;
+let explainJson = null;
 let grow = null;
+
+// A program can reach this through Pyodide's `js` module, and the page would wait for ever.
+self.close = () => {};
 
 self.onmessage = async ({ data }) => {
   if (data.type === "init") {
@@ -24,6 +28,7 @@ self.onmessage = async ({ data }) => {
       path.insert(0, "/codeviz");
       runJson = python.pyimport("tracer").run_json;
       guessJson = python.pyimport("complexity").guess_json;
+      explainJson = python.pyimport("explain").explain_json;
       grow = python.pyimport("grow");
       path.remove("/codeviz"); // out of the way of the visitor's own imports
       runJson("pass"); // the first run is slow; get it out of the way
@@ -40,8 +45,8 @@ self.onmessage = async ({ data }) => {
         errorCallback: (message) => console.warn(message),
       });
       self.postMessage({ type: "started", id: data.id });
-      const json = runJson(data.code, JSON.stringify(data.inputs), data.ended, data.seed);
-      self.postMessage({ type: "result", id: data.id, json, cost: guessJson(data.code) });
+      const json = runJson(data.code, JSON.stringify(data.inputs), data.ended, data.seed, data.deepest);
+      self.postMessage({ type: "result", id: data.id, json, shapes: explainJson(data.code), cost: guessJson(data.code) });
     } catch (error) {
       self.postMessage({ type: "crashed", id: data.id, message: String(error) });
     }

@@ -37,6 +37,33 @@ def bfs(start):
 
 print(*bfs("A"))
 `,
+      why: {
+        bfs: {
+          "order = []": () => "order will hold the nodes in the order they're visited.",
+          "visited = {start}": (at) => `Mark ${at.name(at.raw("start"))} as seen, so it can't be added to the queue again.`,
+          "queue = deque([start])": (at) => `Put ${at.name(at.raw("start"))} in the queue, which holds the nodes waiting for a visit.`,
+          "while queue:": (at) => {
+            const n = at.items("queue").length;
+            if (!at.went()) return "No nodes are waiting, so everything that can be reached has been visited.";
+            return n === 1 ? "One node is waiting in the queue, so keep going." : `${n} nodes are waiting in the queue, so keep going.`;
+          },
+          "node = queue.popleft()": (at) => at.sure(at.type("queue") === "deque") && `Take ${at.name(at.items("queue")[0])} from the front of the queue, as it has waited the longest.`,
+          "order.append(node)": (at) => `Visit ${at.name(at.raw("node"))}. It's number ${at.items("order").length + 1} in the order.`,
+          "for nb in graph[node]:": (at) => {
+            const node = at.name(at.raw("node"));
+            const turn = at.turn();
+            if (turn !== "end") return `Look at ${turn === "start" ? "the first" : "the next"} neighbour of ${node}: ${at.name(at.raw("nb", true))}.`;
+            return at.line.starting() ? `${node} has no neighbours.` : `That's all of ${node}'s neighbours.`;
+          },
+          "if nb not in visited:": (at) => `${at.name(at.raw("nb"))} ${at.went() ? "hasn't been seen before, so it needs a visit." : "has been seen already, so there's no need to add it again."}`,
+          "visited.add(nb)": (at) => `Mark ${at.name(at.raw("nb"))} as seen straight away, so no other node can add it too.`,
+          "queue.append(nb)": (at) => {
+            const ahead = at.items("queue").length;
+            return `${at.name(at.raw("nb"))} joins the back of the queue, ${ahead ? `behind ${ahead} other${ahead === 1 ? "" : "s"}` : "with nothing ahead of it"}.`;
+          },
+          "return order": () => "Every node that can be reached has been visited, so return the order.",
+        },
+      },
     },
     {
       id: "graph-dfs",

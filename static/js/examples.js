@@ -5,6 +5,8 @@
 // is the line of code where a freshly loaded program is parked, just before that
 // line runs, so there's something to look at before you press play. `openTime: 2`
 // waits for the second time.
+//
+// `why` has captions that explain the purpose of some lines: see purpose.js.
 
 import arrays from "./examples/arrays.js";
 import doubly from "./examples/doubly.js";

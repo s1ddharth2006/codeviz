@@ -97,7 +97,11 @@ export class Race {
   open() {
     const chosen = this.lanes.map((lane) => lane.pick.value);
     this.list();
-    this.lanes.forEach((lane, i) => { lane.pick.value = chosen[i] || ["bubble-sort", "merge-sort"][i]; });
+    this.lanes.forEach(({ pick }, i) => {
+      pick.value = chosen[i];
+      // The visitor's code may have lost its list since it was picked.
+      if (!pick.value || pick.selectedOptions[0].disabled) pick.value = ["bubble-sort", "merge-sort"][i];
+    });
     this.setKind();
     return this.prepare();
   }

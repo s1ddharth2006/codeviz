@@ -50,7 +50,7 @@
 {% for name in modules %}  <link rel="modulepreload" href="{% static name %}">
 {% endfor %}  <script type="module" src="{% static 'js/main.js' %}"></script>
 </head>
-<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-grow="{% static 'py/grow.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
+<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-explain="{% static 'py/explain.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-grow="{% static 'py/grow.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
 {% else %}>
   {% csrf_token %}
 {% endif %}
@@ -149,7 +149,8 @@
 
     <section class="stage" aria-labelledby="data-title">
       <h2 class="sr-only" id="data-title">Data</h2>
-      <p class="now" id="now"></p>
+      <p class="now" id="now"><span class="now-text" id="now-text"></span><span class="now-line" id="now-line"></span></p>
+      <p class="sr-only" id="spoken" role="status"></p>
       <div class="canvas" id="canvas" tabindex="0" role="group" aria-labelledby="data-title"></div>
       <div class="loading" id="loading" role="status">
         <p class="loading-title" id="loading-title">Starting Python…</p>

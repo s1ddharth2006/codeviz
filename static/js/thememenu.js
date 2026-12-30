@@ -35,6 +35,9 @@ function option({ id, name }) {
 export class ThemeMenu {
   /** `button` opens `panel`, a popover. `onPick(id)` hears each choice. */
   constructor(button, panel, { onPick }) {
+    // theme.js wears whatever was saved, before it can know which themes there are.
+    const { dataset } = document.documentElement;
+    if (!THEMES.some(({ id }) => id === dataset.theme)) dataset.theme = "chalkboard";
     for (const [title, dark] of [["Light", false], ["Dark", true]]) {
       const group = el("div", "theme-group");
       group.setAttribute("role", "radiogroup");

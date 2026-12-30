@@ -7,6 +7,7 @@ Paste your own Python, watch it run line by line, and see exactly where it goes 
 ![Merge sort running step by step, then racing bubble sort, then a chart of how bubble sort grows](docs/demo.gif)
 
 - Step forwards and backwards, play, or drag along the timeline, which shows every call as a clip
+- Read what each line does in plain words, with its real values: "Is nums[5] equal to 56? It's 23, so no."
 - **Race** two algorithms on the same numbers, a line of each at a time
 - **Measure how it grows**: run your code on bigger and bigger inputs and see which curve it follows
 - Jump to the step that printed the first wrong character, or to the next time a line runs
@@ -162,6 +163,12 @@ Only objects that differ from the previous step are sent to the page.
 
 **A step looks the same however you reach it.** Layout depends on the step number and never on the route
 taken. Linked-list nodes keep their places, so a reversal shows arrows turning and not boxes jumping.
+
+**Captions never guess.** `explain.py` reads the program with Python's `ast` and lists what each statement does, without
+running any of it. `captions.js` puts that together with the recorded values. A result always comes from the next step in
+the same call, so `if stack.pop() > 3` isn't worked out a second time. If the record doesn't back a caption up, it says
+less, and at worst "About to run line 8". Six ready-made programs also say why, in `purpose.js`. That only shows if the
+function is unchanged and the values fit: a binary search on an unsorted list goes back to the plain captions.
 
 **Autocomplete is Jedi, in its own copy of Python.** [Jedi](https://jedi.readthedocs.io) reads the code
 without running it, so it knows your own classes and variables as well as Python's. A separate worker means

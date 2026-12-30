@@ -65,6 +65,10 @@ export class Growth {
     Object.assign(this, { choices, cost });
     this.$("input").replaceChildren(...choices.map(({ index, name, kind, line, size }) => new Option(`${name ?? "line " + line}, ${THINGS[kind].is(count(size))}`, index)));
     this.$("choice").hidden = !choices.length;
+    if (!cost && !choices.length) {
+      this.say("Python can't read this code yet", "There's an error in it. Run it in Watch to see where.");
+      return;
+    }
     if (!choices.length) {
       this.say("Nothing here to make bigger", "This needs a list, some text, a graph or a number in the main part of the program, such as sort([5, 2, 9]). If your code is only functions, add a line that calls one.");
       return;

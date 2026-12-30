@@ -4,6 +4,7 @@ import { hasShared, loadShared, shareLink } from "./api.js";
 import { Assistant } from "./assistant.js";
 import { functionName } from "./blocks.js";
 import { checkOutput, describeCheck, stepThatPrinted } from "./check.js";
+import { Captions } from "./captions.js";
 import { CostPanel, pretty } from "./cost.js";
 import { Editor, icon } from "./editor.js";
 import { EXAMPLES, openingStep } from "./examples.js";
@@ -22,6 +23,8 @@ import { ThemeMenu } from "./thememenu.js";
 import { buildTrace } from "./trace.js";
 import { show } from "./value.js";
 
+if ("broken" in document.documentElement.dataset) throw new Error("Part of the page is missing"); // theme.js has said so
+
 const $ = (id) => document.getElementById(id);
 const DRAFT = "draft"; // the visitor's own code
 const EDITED = "edited"; // a ready-made or shared program they've changed
@@ -37,8 +40,10 @@ const store = {
 
 const state = {
   trace: null,
+  captions: null, // what each line does, in words
   source: "", // the id of the example that's open, or DRAFT, EDITED or SHARED
   running: false,
+  next: null, // what to run once this is over
   typed: { inputs: [], ended: false, seed: 0 }, // answers given to input() in this run
   pythonReady: false,
   begun: false, // whether it has been ready before
@@ -71,6 +76,7 @@ const runner = new Runner({
   workerUrl: document.body.dataset.worker,
   sources: {
     tracer: document.body.dataset.tracer,
+    explain: document.body.dataset.explain,
     growth: document.body.dataset.growth,
     complexity: document.body.dataset.complexity,
     grow: document.body.dataset.grow,
@@ -86,14 +92,39 @@ const race = new Race($("race"), {
 
 // --- Drawing a step ---------------------------------------------------------------
 
-function describe(step, isLast = false) {
+/** What to say about a step, with `line` for its number unless the words have it already. */
+function describe(index) {
+  const { steps, needs, error } = state.trace;
+  const step = steps[index];
+  const isLast = index === steps.length - 1;
   const func = step.stack.at(-1).func;
-  if (isLast && state.trace.needs) return `Waiting for input on line ${step.line}`;
-  if (step.event === "exception") return step.error;
-  if (step.event === "return") return func === "<module>" ? "Finished" : `${func} returns ${show(step.value, step.heap)}`;
-  if (step.event === "await") return `${func} is waiting`;
-  if (step.event === "yield") return `${func} yields ${show(step.value, step.heap)}`;
-  return `About to run line ${step.line}`;
+  const line = `Line ${step.line}`;
+  if (isLast && needs) return { text: `Waiting for input on line ${step.line}` };
+  if (isLast && error?.kind === "exception") return { text: error.title, line };
+  if (isLast && !error && step.error?.startsWith("SystemExit")) return { text: "Finished early, because the program asked to stop", line };
+  if (step.event === "exception") return { text: step.error, line };
+  if (step.event === "return" && func === "<module>") return { text: "Finished" };
+  if (step.event === "return") return { text: `${func} returns ${show(step.value, step.heap)}`, line };
+  if (step.event === "await") return { text: `${func} is waiting`, line };
+  if (step.event === "yield") return { text: `${func} yields ${show(step.value, step.heap)}`, line };
+  const caption = state.captions.at(index);
+  return caption ? { text: caption, line } : { text: `About to run line ${step.line}` };
+}
+
+function showCaption({ text = "", line = "" } = {}) {
+  $("now-text").textContent = text;
+  $("now-line").textContent = line;
+}
+
+let speaking;
+/** Read the caption out to a screen reader once it stays put, so never while it plays. */
+function speak() {
+  clearTimeout(speaking);
+  if (player.playing || !player.count) return;
+  speaking = setTimeout(() => {
+    // While the slider has the focus, it says this itself.
+    if (player.count && document.activeElement !== $("scrub")) $("spoken").textContent = describe(player.index).text;
+  }, 500);
 }
 
 function drawStep(index, animate) {
@@ -109,7 +140,7 @@ function drawStep(index, animate) {
   const atCrash = trace.error?.kind === "exception" && index === trace.steps.length - 1;
   editor.setProblem(atCrash ? trace.error : null);
   showOutput(trace.stdout.slice(0, now.out), step.animate);
-  $("now").textContent = atCrash ? trace.error.title : describe(now, index === trace.steps.length - 1);
+  showCaption(describe(index));
   strip.setIndex(index, step);
   $("depth").textContent = now.stack.length + (now.hidden ?? 0);
   const last = index === trace.steps.length - 1;
@@ -152,7 +183,10 @@ function updateControls() {
   }
   $("scrub").max = Math.max(0, count - 1);
   $("scrub").value = index;
-  $("scrub").setAttribute("aria-valuetext", none ? "No steps yet" : `Step ${index + 1} of ${count}. ${describe(state.trace.steps[index])}`);
+  // The same words all the while it plays, or a screen reader would read every step.
+  const said = none ? "No steps yet" : playing ? "Playing" : `Step ${index + 1} of ${count}. ${describe(index).text}`;
+  if ($("scrub").getAttribute("aria-valuetext") !== said) $("scrub").setAttribute("aria-valuetext", said);
+  speak();
   $("counter").textContent = `${none ? 0 : index + 1} / ${count}`;
 }
 
@@ -163,9 +197,11 @@ function updateControls() {
  * `resume` runs it again with one more line of input, from the step on screen.
  */
 async function run({ play = false, example = null, resume = false } = {}) {
-  if (state.running || !state.pythonReady) return;
+  if (!state.pythonReady) return;
+  if (state.running) { state.next = { play, example, resume }; return; } // another program may have been opened meanwhile
   if (state.view === "growth" && play) { growth.start(editor.code); return; }
   state.running = true;
+  state.next = null;
   player.pause();
   $("run").disabled = true;
   $("run").textContent = "Running…";
@@ -181,6 +217,7 @@ async function run({ play = false, example = null, resume = false } = {}) {
   $("run").textContent = state.view === "growth" ? "Measure" : "Run";
   $("run").disabled = !state.pythonReady;
   if (editor.code !== code) { // it was changed or replaced while running
+    if (state.next) return run(state.next);
     setNote("The code changed while it ran. Run it again.");
     return;
   }
@@ -193,6 +230,7 @@ async function run({ play = false, example = null, resume = false } = {}) {
   editor.hasRun = true;
   state.last = -1;
   state.trace = buildTrace(result);
+  state.captions = new Captions(state.trace, code, EXAMPLES);
   const known = EXAMPLES.find((e) => e.id === state.source);
   if (known) cost.showKnown(known);
   else cost.showGuess(result.cost);
@@ -207,7 +245,7 @@ async function run({ play = false, example = null, resume = false } = {}) {
   player.load(steps.length, start);
 
   if (!steps.length) {
-    $("now").textContent = "";
+    showCaption();
     showOutput(result.stdout);
     canvas.clear(error?.kind === "syntax" ? "Fix the error in the code, then run it again." : "");
     editor.setProblem(error);
@@ -404,7 +442,8 @@ function open({ source, code, expected, about = "" }) {
   editor.code = code;
   editor.stale = editor.hasRun = false;
   $("expected").value = expected;
-  $("now").textContent = $("depth").textContent = "";
+  showCaption();
+  $("depth").textContent = $("spoken").textContent = "";
   strip.clear();
   canvas.clear();
   stack.clear();

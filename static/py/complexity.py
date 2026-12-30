@@ -204,6 +204,7 @@ class Reader:
         self.guards = []
         self.returned = None
         self.selfcalls = []
+        self.read = False  # whether the whole body has been read
         self.local = {}
         self.rough = False
         self.top = function is None
@@ -815,11 +816,10 @@ class Reader:
     def of_List(self, node):
         inside, before = self.deeper(), self.building
         self.building = inside
-        for item in node.elts:
-            self.value(item)
-        first = self.value(node.elts[0], quiet=True) if node.elts else Value(None, ONE)
+        # Each item once only: twice at every level would double the work for each list inside a list.
+        parts = [self.value(item) for item in node.elts]
         self.building = before
-        return Value("list", ONE, item=first)
+        return Value("list", ONE, item=parts[0] if parts else Value(None, ONE))
 
     def of_Tuple(self, node):
         parts = [self.value(item) for item in node.elts]
@@ -1172,7 +1172,7 @@ class Reader:
         named = {k.arg: self.build(k.arg, k.value) for k in node.keywords}
         if self.program.is_busy(function):
             busy = self.program.busy[id(function)]
-            if function is busy.function and self.within(busy):
+            if function is busy.function and self.within(busy) and not busy.read:
                 busy.selfcalls.append(node)
             first = args[0] if args else Value()
             if self.gives_number(function):
@@ -1349,7 +1349,7 @@ class Program:
         reader.top = function.name == "main" and not params and not owner  # the main program, in a function
         self.busy[id(function)] = reader
         reader.block(function.body)
-        del self.busy[id(function)]
+        reader.read = True
         time, worst, space, why_time, why_space = reader.finish()
         back = reader.returned
         if back and back.kind in ("node", "none", None) and back.size == ONE:
@@ -1362,6 +1362,8 @@ class Program:
             result = Recursion(self, reader, time, worst, space, why_time, why_space).solve()
         else:
             result = Summary(time, worst, space, reader.returned, why_time, why_space, self.sweeps(reader), reader.rough, reader.tight)
+        # Busy until now: solving can come across a call to itself, as in `if f(n - 1) > 3`.
+        del self.busy[id(function)]
         self.done[id(function)] = result
         return result
 
@@ -1987,5 +1989,5 @@ def guess(source):
 def guess_json(source):
     try:
         return json.dumps(guess(source))
-    except (SyntaxError, ValueError):
+    except Exception:  # a program that's too strange to guess at can still be watched
         return "null"

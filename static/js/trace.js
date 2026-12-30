@@ -12,6 +12,12 @@ const BACK_NAMES = ["prev", "previous", "parent", "random"];
 const CHILD_NAMES = ["children", "childs", "kids", "branches", "subtrees", "nodes"];
 const HEAP_NAME = /(^|_)(heap|pq)$|^(heap|priority_queue)/i;
 
+/**
+ * An object to look names up in. An ordinary one already has a `constructor` and a
+ * `toString`, which a program can use as names for things of its own.
+ */
+const bare = (from) => Object.assign(Object.create(null), from);
+
 export function buildTrace(result) {
   let heap = {};
   const steps = result.steps.map((step) => {
@@ -19,7 +25,11 @@ export function buildTrace(result) {
     return { ...step, heap };
   });
   const kinds = nodeKinds(result.steps);
-  const trace = { ...result, steps, kinds, lanes: {}, arrays: {}, nodeText: {}, labelRows: {}, layouts: {}, slots: functionSlots(steps) };
+  const trace = {
+    ...result, steps, kinds, slots: functionSlots(steps),
+    lanes: bare(), arrays: bare(), nodeText: bare(), labelRows: bare(), layouts: bare(),
+    pointers: bare(result.pointers), members: bare(result.members), heaps: bare(result.heaps),
+  };
 
   for (const [name, kind] of Object.entries(kinds)) {
     if (kind.shape === "list") trace.lanes[name] = listLanes(steps, name, kind.links[0]);
@@ -31,11 +41,11 @@ export function buildTrace(result) {
 
 /** Decide which classes are linked-list nodes or tree nodes. */
 export function nodeKinds(steps) {
-  const seen = {}; // class -> attribute -> { self: points to the same class, only: nothing but nodes or None }
+  const seen = bare(); // class -> attribute -> { self: points to the same class, only: nothing but nodes or None }
   for (const step of steps) {
     for (const entry of Object.values(step.heap)) {
       if (entry.type !== "object") continue;
-      const attrs = (seen[entry.class] ??= {});
+      const attrs = (seen[entry.class] ??= bare());
       for (const [name, v] of Object.entries(entry.attrs)) {
         const info = (attrs[name] ??= { targets: new Set(), only: true });
         if (isRef(v)) info.targets.add(v.ref);
@@ -53,7 +63,7 @@ export function nodeKinds(steps) {
   }
   const classOf = Object.fromEntries(Object.entries(last).map(([ref, entry]) => [ref, entry.class]));
 
-  const kinds = {};
+  const kinds = bare();
   for (const [name, attrs] of Object.entries(seen)) {
     const links = Object.keys(attrs).filter(
       (a) => attrs[a].only && [...attrs[a].targets].every((ref) => classOf[ref] === name),
@@ -148,13 +158,21 @@ function findGraphsAndHeaps(trace) {
   }
 }
 
+/** A variable of a function, or else one of the main program. */
+function localOf(name, frame, step) {
+  const locals = [frame.locals, step.stack[0].locals].find((l) => Object.hasOwn(l, name));
+  return locals?.[name];
+}
+
 /** Find `nums`, `self.items` or `grid[]` starting from one stack frame. */
 export function resolve(path, frame, step) {
   const plain = path.replaceAll("[]", "");
   const [name, attr] = plain.split(".");
-  const locals = name in frame.locals ? frame.locals : step.stack[0].locals;
-  let v = locals[name];
-  if (attr !== undefined) v = isRef(v) ? step.heap[v.ref]?.attrs?.[attr] : undefined;
+  let v = localOf(name, frame, step);
+  if (attr !== undefined) {
+    const { attrs } = (isRef(v) && step.heap[v.ref]) || {};
+    v = attrs && Object.hasOwn(attrs, attr) ? attrs[attr] : undefined;
+  }
   return isRef(v) ? v.ref : null;
 }
 
@@ -169,7 +187,7 @@ export function pointersAt(trace, step) {
       if (!ref || found[ref]) continue;
       const list = path.endsWith("[]") ? "columns" : "rows";
       for (const name of names) {
-        const index = name in frame.locals ? frame.locals[name] : step.stack[0].locals[name];
+        const index = localOf(name, frame, step);
         if (typeof index !== "number") continue;
         const into = (here[ref] ??= { rows: [], columns: [] })[list];
         if (!into.some((p) => p.name === name)) into.push({ name, index });

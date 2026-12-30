@@ -29,6 +29,22 @@ result = []
 in_order(root, result)
 print(result)
 `,
+      why: {
+        in_order: {
+          "if node is None:": (at) => (at.node("node") === null ? "There's no node here, so there's nothing to visit." : `This is node ${at.node("node")}. Its left side comes first, then the node, then its right side.`),
+          "return": (at) => {
+            const up = at.caller();
+            at.sure(up);
+            const parent = up.locals.node;
+            const name = parent && at.line.step.heap[parent.ref]?.attrs?.val;
+            at.sure(name !== undefined);
+            return `Go back to node ${at.name(name)}.`;
+          },
+          "in_order(node.left, out)": (at) => (at.node("node.left") === null ? `Go left from node ${at.node("node")} first, though there's nothing there.` : `Everything on the left of node ${at.node("node")} comes first, so go to node ${at.node("node.left")}.`),
+          "out.append(node.val)": (at) => `The left side of node ${at.node("node")} is done, so it's this node's turn: add ${at.say("node.val")} to out.`,
+          "in_order(node.right, out)": (at) => (at.node("node.right") === null ? `Now the right side of node ${at.node("node")}, though there's nothing there.` : `Now the right side of node ${at.node("node")}, so go to node ${at.node("node.right")}.`),
+        },
+      },
     },
     {
       id: "tree-pre-order",

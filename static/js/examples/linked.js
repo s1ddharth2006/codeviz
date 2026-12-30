@@ -59,6 +59,29 @@ while node:
     print(node.val)
     node = node.next
 `,
+      why: {
+        reverse: {
+          "prev = None": (at) => at.sure(at.node("head") !== null) && "Nothing comes before the first node, so prev starts as None.",
+          "curr = head": (at) => at.sure(at.node("head") !== null) && `Start at the first node, ${at.node("head")}.`,
+          "while curr:": (at) => {
+            if (!at.went()) return at.sure(at.node("prev") !== null) && "curr has gone past the last node, so every link has been turned round.";
+            at.sure(!at.leads("prev", "next", "curr")); // a list that loops comes back to nodes that are done
+            return `Node ${at.node("curr")}'s link still has to be turned round.`;
+          },
+          "after = curr.next": (at) => {
+            const [curr, next] = [at.node("curr"), at.node("curr.next")];
+            at.sure(!at.leads("prev", "next", "curr"));
+            return next === null ? `Node ${curr} is the last one, so there's no next node to remember.` : `Remember the next node, ${next}, because node ${curr}'s link is about to change.`;
+          },
+          "curr.next = prev": (at) => {
+            const [curr, prev] = [at.node("curr"), at.node("prev")];
+            return prev === null ? `Node ${curr} will be the last one now, so its link has to point at None.` : `Turn node ${curr}'s link round, so it points back at node ${prev}.`;
+          },
+          "prev = curr": (at) => `Move prev up to node ${at.node("curr")}, the front of the part that's reversed so far.`,
+          "curr = after": (at) => (at.node("after") === null ? "There are no more nodes, so curr becomes None." : `Move curr on to node ${at.node("after")}.`),
+          "return prev": (at) => at.sure(at.node("prev") !== null) && `Node ${at.node("prev")} is at the front now, so return it as the new first node.`,
+        },
+      },
     },
     {
       id: "reverse-part",

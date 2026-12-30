@@ -1,3 +1,8 @@
+import { sorted } from "../purpose.js";
+
+const range = (from, to) => (from === to ? `Index ${from} is` : `Indexes ${from} to ${to} are`);
+const count = (n) => `${n} item${n === 1 ? "" : "s"}`;
+
 export default {
   group: "Searching and sorting",
   programs: [
@@ -26,6 +31,33 @@ export default {
 numbers = [2, 5, 8, 12, 16, 23, 38, 45, 56, 72, 91]
 print("Found at index", search(numbers, 56))
 `,
+      // Ruling out a half only makes sense if the list is in order.
+      why: {
+        search: {
+          "left = 0": (at) => at.sure(at.items("nums").length) && "Start with the whole list, so left is the first index, 0.",
+          "right = len(nums) - 1": (at) => at.sure(at.then("right") >= 0) && `right is the last index, ${at.then("right")}, so every number is still in play.`,
+          "while left <= right:": (at) => {
+            const [left, right] = [at.n("left"), at.n("right")];
+            at.sure(sorted(at.numbers("nums")));
+            if (!at.went()) return `There's nowhere left to look, so ${at.say("target")} isn't in the list.`;
+            return left === right ? `Only index ${left} could still hold ${at.say("target")}, so check it.` : `Indexes ${left} to ${right} could still hold ${at.say("target")}, so keep looking.`;
+          },
+          "mid = (left + right) // 2": (at) => {
+            const [left, right, mid] = [at.n("left"), at.n("right"), at.then("mid")];
+            const exact = (left + right) / 2;
+            return `Middle of ${left} and ${right} is ${exact === mid ? "" : `${exact}, which rounds down to `}index ${mid}, so mid = ${mid}.`;
+          },
+          "return mid": (at) => `${at.say("target")} is at index ${at.n("mid")}, so return ${at.n("mid")}.`,
+          "if nums[mid] < target:": (at) => {
+            const [here, target] = [at.n("nums[mid]"), at.n("target")];
+            at.sure(sorted(at.numbers("nums")) && here !== target && at.went() === here < target);
+            return `${here} is ${here < target ? "less" : "greater"} than ${target}, so ${target} can't be in the ${here < target ? "left" : "right"} half.`;
+          },
+          "left = mid + 1": (at) => at.sure(sorted(at.numbers("nums"))) && `Move left to ${at.then("left")}. ${range(0, at.n("mid"))} ruled out.`,
+          "right = mid - 1": (at) => at.sure(sorted(at.numbers("nums"))) && `Move right to ${at.then("right")}. ${range(at.n("mid"), at.items("nums").length - 1)} ruled out.`,
+          "return -1": (at) => at.sure(!at.numbers("nums").includes(at.n("target"))) && `${at.say("target")} isn't in the list, so return -1.`,
+        },
+      },
     },
     {
       id: "bubble-sort",
@@ -47,6 +79,45 @@ print("Found at index", search(numbers, 56))
 
 print(bubble_sort([6, 2, 9, 1, 5]))
 `,
+      why: {
+        bubble_sort: {
+          "end = len(nums) - 1": (at) => at.sure(at.then("end") > 0) && `The first pass goes all the way to the last index, ${at.then("end")}.`,
+          "while end > 0:": (at) => {
+            const first = at.n("end") === at.items("nums").length - 1;
+            if (at.went()) return `Indexes 0 to ${at.n("end")} may still be out of order, so go through them${first ? "" : " again"}.`;
+            at.sure(sorted(at.numbers("nums")));
+            return "There's nothing left that could be out of order, so the list is sorted.";
+          },
+          "for j in range(end):": (at) => {
+            if (at.turn() !== "end") return `Look at the neighbours at indexes ${at.then("j")} and ${at.then("j") + 1}.`;
+            const [nums, end] = [at.numbers("nums"), at.n("end")];
+            at.sure(nums[end] === Math.max(...nums.slice(0, end + 1)));
+            return `That pass is over: ${at.name(at.items("nums")[end])}, the biggest from index 0 to ${end}, has reached index ${end}.`;
+          },
+          "if nums[j] > nums[j + 1]:": (at) => {
+            const [a, b] = at.numbers("nums").slice(at.n("j"));
+            const [x, y] = at.items("nums").slice(at.n("j")).map((v) => at.name(v));
+            at.sure(b !== undefined && at.went() === a > b);
+            if (a > b) return `${x} is greater than ${y}, so they're the wrong way round.`;
+            if (a === b) return `${x} and ${y} are equal, so leave them alone.`;
+            return `${x} is less than ${y}, so they're already the right way round.`;
+          },
+          "nums[j], nums[j + 1] = nums[j + 1], nums[j]": (at) => {
+            const [a, b] = at.numbers("nums").slice(at.n("j"));
+            const [x, y] = at.items("nums").slice(at.n("j")).map((v) => at.name(v));
+            at.sure(a > b);
+            return `Swap ${x} and ${y}, so the bigger one moves right.`;
+          },
+          "end -= 1": (at) => {
+            const [nums, end] = [at.numbers("nums"), at.n("end")];
+            const biggest = Math.max(...nums.slice(0, end + 1));
+            at.sure(nums[end] === biggest && sorted(nums.slice(end)));
+            const placed = `${at.name(at.items("nums")[end])} is in its final place`;
+            return end === 1 ? `${placed}, and that leaves only index 0.` : `${placed}, so the next pass can stop at index ${end - 1}.`;
+          },
+          "return nums": (at) => at.sure(sorted(at.numbers("nums"))) && "Every number is in place, so return the sorted list.",
+        },
+      },
     },
     {
       id: "insertion-sort",
@@ -123,6 +194,45 @@ print(selection_sort([6, 2, 9, 1, 5]))
 
 print(merge_sort([6, 2, 9, 1, 5, 3]))
 `,
+      why: {
+        merge_sort: {
+          "if len(nums) <= 1:": (at) => {
+            const nums = at.items("nums");
+            if (!nums.length) return "An empty list is already sorted.";
+            return at.went() ? `${at.list(nums)} has only one item, so it's already sorted.` : `${at.list(nums)} has ${nums.length} items, so split it in two.`;
+          },
+          "return nums": (at) => at.sure(at.items("nums").length <= 1) && `Return ${at.list(at.items("nums"))} just as it is.`,
+          "mid = len(nums) // 2": (at) => {
+            const [size, mid] = [at.items("nums").length, at.then("mid")];
+            return `Split the ${size} items in two: ${mid} on the left and ${size - mid} on the right.`;
+          },
+          "left = merge_sort(nums[:mid])": (at) => `Sort the left part first, by calling merge_sort on ${at.list(at.items("nums").slice(0, at.n("mid")))}.`,
+          "right = merge_sort(nums[mid:])": (at) => `Now sort the right part, by calling merge_sort on ${at.list(at.items("nums").slice(at.n("mid")))}.`,
+          "merged = []": (at) => at.sure(sorted(at.numbers("left")) && sorted(at.numbers("right"))) && "Both parts are sorted now, so start an empty list to merge them into.",
+          "i = j = 0": (at) => at.sure(at.then("i") === 0 && at.then("j") === 0) && "Start at the front of both parts: i is the place in left, and j the place in right.",
+          "while i < len(left) and j < len(right):": (at) => {
+            if (at.went()) return "Both parts still have items, so compare the next one from each.";
+            const gone = at.n("i") >= at.items("left").length ? "left" : "right";
+            return `Everything in ${gone} has been used, so there's nothing left to compare.`;
+          },
+          "if left[i] <= right[j]:": (at) => {
+            const [a, b] = [at.n("left[i]"), at.n("right[j]")];
+            at.sure(at.went() === a <= b);
+            if (a === b) return `Both parts have ${a} next, so take the one from left.`;
+            return a < b ? `left has ${a} next and right has ${b}. ${a} is smaller, so it goes first.` : `left has ${a} next and right has ${b}. ${b} is smaller, so it goes first.`;
+          },
+          "merged.append(left[i])": (at) => `Take ${at.say("left[i]")} from left, which makes merged ${at.say("merged", true)}.`,
+          "merged.append(right[j])": (at) => `Take ${at.say("right[j]")} from right, which makes merged ${at.say("merged", true)}.`,
+          "i += 1": (at) => (at.then("i") === at.items("left").length ? "That was the last item in left." : `Move on to the next item in left, at index ${at.then("i")}.`),
+          "j += 1": (at) => (at.then("j") === at.items("right").length ? "That was the last item in right." : `Move on to the next item in right, at index ${at.then("j")}.`),
+          "return merged + left[i:] + right[j:]": (at) => {
+            const rest = [...at.items("left").slice(at.n("i")), ...at.items("right").slice(at.n("j"))];
+            at.returned();
+            at.sure(rest.length && sorted([...at.numbers("merged"), ...rest.map((v) => (typeof v === "number" ? v : NaN))]));
+            return `Add the ${count(rest.length)} left over, ${at.list(rest)}, to the end of merged, and return it all.`;
+          },
+        },
+      },
     },
     {
       id: "quick-sort",

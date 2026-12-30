@@ -88,15 +88,28 @@ test("function colours stay apart, for colour-blind readers too", () => {
 });
 
 /** What js/theme.js does to the page, given what the browser has saved. */
-function begin(saved, systemDark = false, store = "") {
+function begin(saved, systemDark = false, store = "", page = {}) {
   const sizes = {};
   const root = { dataset: { store }, sizes, style: { setProperty: (name, value) => { sizes[name] = value; } } };
   runInNewContext(read("js/theme.js"), {
-    document: { documentElement: root }, matchMedia: () => ({ matches: systemDark }),
+    document: { documentElement: root, ...page.document }, addEventListener: page.addEventListener ?? (() => {}), matchMedia: () => ({ matches: systemDark }),
     localStorage: { getItem: (key) => saved[key] ?? null },
   });
   return root;
 }
+
+test("a missing part of the page is said out loud", () => {
+  const parts = { "loading-title": {}, stages: {}, retry: { hidden: true } };
+  let hear;
+  const page = { document: { readyState: "complete", getElementById: (id) => parts[id] }, addEventListener: (_, heard) => { hear = heard; } };
+  const root = begin({}, false, "", page);
+  hear({ target: { tagName: "IMG" } });
+  assert.equal("broken" in root.dataset, false);
+  hear({ target: { tagName: "SCRIPT" } });
+  assert.equal("broken" in root.dataset, true); // main.js stops when it sees this
+  assert.match(parts["loading-title"].textContent, /couldn't be downloaded/);
+  assert.deepEqual([parts.stages.hidden, parts.retry.hidden], [true, false]);
+});
 
 test("nothing slants", () => {
   assert.doesNotMatch(css + read("css/app.css"), /italic|oblique|slnt|font-variation-settings/);
