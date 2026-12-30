@@ -166,10 +166,23 @@ class _Explainer:
             builtin = func.id in self.builtins
             if builtin and func.id == "len" and args and len(args) == 1:
                 return {"k": "len", "a": args[0]}
-            return {"k": "call", "name": func.id, "args": args, "t": text, **({"builtin": True} if builtin else {})}
+            more = {"builtin": True} if builtin else {}
+            if builtin and func.id == "print":
+                more |= self.shown(node)
+            return {"k": "call", "name": func.id, "args": args, "t": text, **more}
         if isinstance(func, ast.Attribute):
             return {"k": "call", "name": func.attr, "on": self.tree(func.value), "args": args, "t": text}
         return {"k": "code", "t": text}
+
+    def shown(self, node):
+        """How a print puts its values together, if the program spells that out."""
+        marks = {"sep": " ", "end": "\n"}
+        for key in node.keywords:
+            if key.arg not in marks or not isinstance(key.value, ast.Constant) or not isinstance(key.value.value, str):
+                return {}
+            marks[key.arg] = key.value.value
+        values = [{**self.tree(a.value), "spread": True} if isinstance(a, ast.Starred) else self.tree(a) for a in node.args]
+        return {"shown": values, **marks}
 
     def calls(self, node):
         """Calls that might run the visitor's own functions, outermost first."""

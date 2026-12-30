@@ -11,6 +11,7 @@ import { EXAMPLES, openingStep } from "./examples.js";
 import { Growth } from "./growthview.js";
 import { beginStep, finishStep, prefersStill, setSpeed } from "./motion.js";
 import { Player } from "./player.js";
+import { Predict } from "./predictview.js";
 import { Race } from "./raceview.js";
 import { Canvas } from "./render/canvas.js";
 import { el } from "./render/dom.js";
@@ -77,6 +78,7 @@ const runner = new Runner({
   sources: {
     tracer: document.body.dataset.tracer,
     explain: document.body.dataset.explain,
+    mistakes: document.body.dataset.mistakes,
     growth: document.body.dataset.growth,
     complexity: document.body.dataset.complexity,
     grow: document.body.dataset.grow,
@@ -88,6 +90,44 @@ const growth = new Growth($("growth"), runner);
 const race = new Race($("race"), {
   trace: (code) => runner.run(code),
   mine: () => (state.source === DRAFT ? editor.code : store.get(DRAFT)),
+});
+
+const predict = new Predict($, {
+  code: () => editor.code,
+  trace: () => state.trace,
+  captions: () => state.captions,
+  typed: newTyped,
+  run: (code, typed) => runner.run(code, typed),
+  mix: (code, answer, typed) => runner.mistake(code, answer, typed),
+  show(result, code, typed) {
+    state.typed = typed;
+    setNote("");
+    present(result, code);
+    park(0);
+  },
+  seek: (step) => player.seek(step),
+  play: () => player.play(),
+  pause: () => player.pause(),
+  /** Play faster than it's set to for a while. Null goes back. */
+  pace(speed) {
+    const set = Number(document.querySelector("#speed :checked").value);
+    setSpeed(speed ?? set);
+    player.setSpeed(speed ?? set);
+  },
+  /** Keep what's happening in the picture clear of the card with the result. */
+  cover() {
+    const card = $("result");
+    const floats = card.offsetHeight > 0 && getComputedStyle(card).position === "absolute";
+    canvas.covered = floats ? Math.max(0, $("canvas").getBoundingClientRect().bottom - card.getBoundingClientRect().top) : 0;
+    if (floats) canvas.follow({ animate: !prefersStill() });
+  },
+  watch: () => run({ play: true }),
+  /** A program that was only opened to be predicted hasn't been run to look at. */
+  settle() { if (!state.trace) run({ example: EXAMPLES.find((e) => e.id === state.source) ?? null }); },
+  next() {
+    const at = EXAMPLES.findIndex((e) => e.id === state.source);
+    openExample(EXAMPLES[(at + 1) % EXAMPLES.length].id, { ask: true });
+  },
 });
 
 // --- Drawing a step ---------------------------------------------------------------
@@ -146,6 +186,7 @@ function drawStep(index, animate) {
   const last = index === trace.steps.length - 1;
   $("now").dataset.state = atCrash ? "bad" : last && !trace.needs && !trace.error ? "done" : "going";
   light(index / Math.max(1, trace.steps.length - 1), trace.slots.get(now.stack.at(-1).func) ?? "main");
+  predict.draw(index);
 }
 
 /** The light behind the panels follows the run, in the colour of the function it's in. */
@@ -192,6 +233,9 @@ function updateControls() {
 
 // --- Running ------------------------------------------------------------------------
 
+/** No answers to input() yet, and new random numbers. */
+function newTyped() { return { inputs: [], ended: false, seed: Math.floor(Math.random() * 2 ** 31) }; }
+
 /**
  * Trace the code in the editor, then play it, or park it where `example` opens.
  * `resume` runs it again with one more line of input, from the step on screen.
@@ -202,11 +246,12 @@ async function run({ play = false, example = null, resume = false } = {}) {
   if (state.view === "growth" && play) { growth.start(editor.code); return; }
   state.running = true;
   state.next = null;
+  predict.leave();
   player.pause();
-  $("run").disabled = true;
+  $("run").disabled = $("predict").disabled = true;
   $("run").textContent = "Running…";
   setNote("");
-  if (!resume) state.typed = { inputs: [], ended: false, seed: Math.floor(Math.random() * 2 ** 31) };
+  if (!resume) state.typed = newTyped();
   const place = player.index;
 
   const code = editor.code;
@@ -215,13 +260,28 @@ async function run({ play = false, example = null, resume = false } = {}) {
 
   state.running = false;
   $("run").textContent = state.view === "growth" ? "Measure" : "Run";
-  $("run").disabled = !state.pythonReady;
+  $("run").disabled = $("predict").disabled = !state.pythonReady;
   if (editor.code !== code) { // it was changed or replaced while running
     if (state.next) return run(state.next);
     setNote("The code changed while it ran. Run it again.");
     return;
   }
 
+  if (predict.asking) return; // it was opened meanwhile, and this would give it away
+  present(result, code);
+  const { steps, error } = state.trace;
+  const crashed = error?.kind === "exception";
+  let start = 0;
+  if (crashed) start = steps.length - 1;
+  else if (resume) start = place;
+  else if (example) start = openingStep(example, steps);
+  park(start);
+  showAsk(play);
+  if (play && !crashed && steps.length > 1 && !prefersStill()) player.play();
+}
+
+/** Take in a finished run of `code`. */
+function present(result, code) {
   finishStep();
   canvas.clear();
   stack.clear();
@@ -234,27 +294,23 @@ async function run({ play = false, example = null, resume = false } = {}) {
   const known = EXAMPLES.find((e) => e.id === state.source);
   if (known) cost.showKnown(known);
   else cost.showGuess(result.cost);
-  const { steps, error } = state.trace;
   strip.load(state.trace);
+}
 
-  const crashed = error?.kind === "exception";
-  let start = 0;
-  if (crashed) start = steps.length - 1;
-  else if (resume) start = place;
-  else if (example) start = openingStep(example, steps);
+/** Show it from step `start`, with its errors and whether its output is what was expected. */
+function park(start) {
+  const { steps, error, stdout } = state.trace;
   player.load(steps.length, start);
-
   if (!steps.length) {
     showCaption();
-    showOutput(result.stdout);
+    showOutput(stdout);
     canvas.clear(error?.kind === "syntax" ? "Fix the error in the code, then run it again." : "");
     editor.setProblem(error);
     if (error?.line) editor.setLine(error.line, false);
   }
   showProblem(error);
   showVerdict();
-  showAsk(play);
-  if (play && !crashed && steps.length > 1 && !prefersStill()) player.play();
+  if (!state.trace.needs) showAsk(false);
 }
 
 function edited({ replacedAll }) {
@@ -271,6 +327,7 @@ function edited({ replacedAll }) {
     $("ask").hidden = true;
     setNote("Changed since the last run");
   }
+  predict.changed();
   cost.stale = true;
   state.notice = "";
   if (![DRAFT, EDITED].includes(state.source)) {
@@ -382,6 +439,7 @@ const VIEWS = ["watch", "growth", "race"];
 function setView(view) {
   if (view === state.view) return;
   if (state.view === "race") race.close();
+  predict.leave();
   player.pause();
   state.view = view;
   $("work").dataset.view = view;
@@ -434,6 +492,7 @@ function choices() {
 function open({ source, code, expected, about = "" }) {
   $("about").textContent = about;
   $("about").hidden = !about;
+  predict.leave();
   player.load(0);
   finishStep();
   state.trace = null;
@@ -456,10 +515,12 @@ function open({ source, code, expected, about = "" }) {
   showName();
 }
 
-function openExample(id) {
+/** Open a ready-made program. With `ask`, it's there to be predicted, so nothing of its run is shown. */
+function openExample(id, { ask = false } = {}) {
   const example = EXAMPLES.find((e) => e.id === id);
   open({ source: id, code: example.code, expected: example.expected, about: example.about });
   cost.showKnown(example);
+  if (ask) { predict.start(); return; }
   run({ example }).then(() => state.view === "growth" && growth.open(editor.code));
 }
 
@@ -496,7 +557,7 @@ const STAGES = ["download", "start", "tracer"];
 
 function showStage(stage) {
   state.pythonReady = stage === "ready";
-  $("run").disabled = !state.pythonReady || state.running;
+  $("run").disabled = $("predict").disabled = !state.pythonReady || state.running;
   $("loading").hidden = state.pythonReady;
   $("retry").hidden = stage !== "failed";
   $("stages").hidden = stage === "failed";
@@ -652,7 +713,8 @@ document.addEventListener("keydown", (event) => {
     if (event.key === " ") { event.preventDefault(); race.toggle(); }
     return;
   }
-  if (state.view !== "watch") return;
+  if (event.key === "Escape" && predict.stage) { event.preventDefault(); predict.quit(); return; }
+  if (state.view !== "watch" || predict.asking) return;
   const keys = {
     n: () => nextVisit(state.trace?.steps[player.index]?.line),
     " ": () => player.toggle(),

@@ -1,6 +1,7 @@
 // Holds the current step number and moves it: play, pause, step and scrub.
 
 const STEP_TIME = 850; // milliseconds per step at 1x
+const HURRY = 5; // from this speed on, drawing every step could take longer than the time there is
 
 export class Player {
   /** `onStep(index, animate)` draws a step. `onState()` updates the controls. */
@@ -41,6 +42,7 @@ export class Player {
     if (!this.count || this.playing) return;
     if (this.atEnd) this.go(0);
     this.playing = true;
+    this.drawn = performance.now();
     this.queue();
     this.onState();
   }
@@ -62,7 +64,10 @@ export class Player {
   queue() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      this.go(this.index + 1);
+      const due = this.speed < HURRY ? 1 : Math.max(1, Math.round((performance.now() - this.drawn) / (STEP_TIME / this.speed)));
+      this.drawn = performance.now();
+      this.go(this.index + due);
+      if (!this.playing) return; // whoever drew that step stopped it there
       if (this.atEnd) this.pause();
       else this.queue();
     }, STEP_TIME / this.speed);

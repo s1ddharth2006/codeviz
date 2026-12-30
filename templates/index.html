@@ -50,7 +50,7 @@
 {% for name in modules %}  <link rel="modulepreload" href="{% static name %}">
 {% endfor %}  <script type="module" src="{% static 'js/main.js' %}"></script>
 </head>
-<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-explain="{% static 'py/explain.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-grow="{% static 'py/grow.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
+<body data-worker="{% static 'js/worker.js' %}" data-tracer="{% static 'py/tracer.py' %}" data-growth="{% static 'py/growth.py' %}" data-explain="{% static 'py/explain.py' %}" data-mistakes="{% static 'py/mistakes.py' %}" data-complexity="{% static 'py/complexity.py' %}" data-grow="{% static 'py/grow.py' %}" data-completer="{% static 'js/completer.js' %}" data-complete="{% static 'py/complete.py' %}" data-pyodide="{{ pyodide_url }}"{% if site_policy %} data-frame="frame.html" data-share="link">
 {% else %}>
   {% csrf_token %}
 {% endif %}
@@ -131,7 +131,10 @@
     <section class="writing" aria-labelledby="program-name">
       <div class="program">
         <h2 class="program-name" id="program-name"></h2>
-        <button type="button" class="button button-main" id="run" title="Ctrl+Enter" disabled>Run</button>
+        <div class="program-buttons">
+          <button type="button" class="button button-predict" id="predict" title="Say what it prints before you run it" disabled>Predict</button>
+          <button type="button" class="button button-main" id="run" title="Ctrl+Enter" disabled>Run</button>
+        </div>
         <p class="program-about" id="about" hidden></p>
       </div>
       <details class="cost" id="cost" hidden>
@@ -161,6 +164,39 @@
         </ol>
         <button type="button" class="button" id="retry" hidden>Try again</button>
       </div>
+      <div class="result" id="result" hidden>
+        <div class="result-said" role="status">
+          <p class="result-title" id="result-title"></p>
+          <p class="result-text" id="result-text"></p>
+        </div>
+        <div class="result-buttons">
+          <button type="button" class="button" id="result-skip" hidden>Skip to the result</button>
+          <button type="button" class="button result-main" id="result-why" hidden>Show me</button>
+          <button type="button" class="button" id="result-again" hidden>Try again</button>
+          <button type="button" class="button" id="result-next" hidden>Next program</button>
+        </div>
+        <button type="button" class="button button-icon result-close" id="result-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+    </section>
+
+    <section class="predict" aria-labelledby="predict-title">
+      <div class="predict-inner">
+        <h2 class="predict-title" id="predict-title">What will this print?</h2>
+        <p class="predict-text" id="predict-text" role="status"></p>
+        <form class="predict-ask" id="predict-ask" hidden>
+          <label id="predict-ask-label" for="predict-input"></label>
+          <div class="ask-row">
+            <input type="text" class="input mono" id="predict-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="submit" class="button">Enter</button>
+          </div>
+          <button type="button" class="link" id="predict-ask-end">No more input</button>
+        </form>
+        <form id="predict-form">
+          <textarea class="predict-answer mono" id="predict-answer" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="predict-title" aria-describedby="predict-text"></textarea>
+          <button type="submit" class="button button-main" id="predict-check" title="Ctrl+Enter">Check my answer</button>
+        </form>
+        <button type="button" class="button predict-watch" id="predict-watch">Just watch it run</button>
+      </div>
     </section>
 
     <section class="calls" aria-labelledby="stack-title">
@@ -172,6 +208,10 @@
       <h2 class="side-title" id="output-title">Output</h2>
       <div class="scroll" tabindex="0" role="group" aria-labelledby="output-title">
         <pre class="output" id="output"></pre>
+        <table class="guess" id="guess" hidden>
+          <thead><tr><th><span class="sr-only">Result</span></th><th>You said</th><th>It printed</th></tr></thead>
+          <tbody id="guess-rows"></tbody>
+        </table>
         <form class="ask" id="ask" hidden>
           <label id="ask-label" for="ask-text"></label>
           <div class="ask-row">

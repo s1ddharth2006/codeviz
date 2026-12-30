@@ -104,6 +104,12 @@ export class Runner {
     return data.problem ?? { ...JSON.parse(data.json), shapes: JSON.parse(data.shapes), cost: JSON.parse(data.cost) };
   }
 
+  /** The mix-up that explains why somebody thought `code` prints `answer`, or null. */
+  async mistake(code, answer, { inputs = [], ended = false, seed = 0 } = {}) {
+    const data = await this.ask({ type: "mistake", code, answer, inputs, ended, seed });
+    return data.problem ? null : JSON.parse(data.json);
+  }
+
   /** What could be made bigger in `code`, and the guess at its time and space. */
   async inputs(code) {
     const data = await this.ask({ type: "inputs", code });

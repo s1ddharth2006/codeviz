@@ -13,6 +13,7 @@ const KINDS = { array: ArrayFigure, grid: GridFigure, map: MapFigure, list: List
 
 export class Canvas {
   constructor(host) {
+    this.covered = 0; // pixels at the bottom with something floating over them
     this.host = host;
     this.empty = el("p", "canvas-empty");
     this.figures = new Map();
@@ -68,9 +69,10 @@ export class Canvas {
     const body = active.closest(".fig-body");
     const top = body.offsetTop + (active._y ?? active.offsetTop);
     const bottom = top + active.offsetHeight + 40; // and the labels under it
+    const seen = host.clientHeight - this.covered;
     let target = host.scrollTop;
-    if (top - 32 < target) target = top - 32;
-    else if (bottom > target + host.clientHeight) target = bottom - host.clientHeight;
+    if (top - 32 < target || bottom - top + 32 > seen) target = top - 32;
+    else if (bottom > target + seen) target = bottom - seen;
     if (target !== host.scrollTop) host.scrollTo({ top: target, behavior: step.animate ? "smooth" : "auto" });
   }
 }

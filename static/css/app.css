@@ -275,6 +275,8 @@ body:has(.work:not([data-view="watch"])) .player { display: none; }
 /* --- Writing: the program, and what it costs --- */
 
 .writing { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.writing { container-type: inline-size; }
+@container (max-width: 430px) { .program-buttons { grid-column: 1 / -1; order: 2; margin-top: 4px; } .program-buttons .button { flex: 1; } }
 .program { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 18px 18px 10px 24px; }
 .program-about { grid-column: 1 / -1; color: var(--muted); font-size: 15px; }
 .program-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; padding: 4px 0; font-size: 1.875rem; font-weight: 700; line-height: 36px; overflow-wrap: anywhere; text-wrap: balance; }
@@ -576,6 +578,75 @@ li.CodeMirror-hint-active .suggest-kind { color: inherit; }
 .counter-word { margin-right: 3px; font-size: var(--t14); font-weight: 600; color: var(--muted); }
 .transport .segments { justify-self: end; }
 
+/* --- Predict: say what it prints, then see how it went --- */
+
+.program-buttons { display: flex; gap: 8px; }
+.button-predict { height: 40px; border-radius: 13px; background: var(--pad); font-size: var(--t16); font-weight: 700; }
+.button-predict:hover:not(:disabled) { background: var(--pad-up); }
+
+/* While it's asked, whatever gives the answer away is out of sight. */
+.work:not([data-predict="ask"]) .predict, .work[data-predict="ask"] :is(.stage, .calls, .printed-side, #split-stage, #split-calls, .button-predict), .work:not([data-view="watch"]) .button-predict { display: none; }
+body:has(.work[data-predict="ask"]) .player { display: none; }
+[data-layout] .work[data-predict="ask"] { grid-template: "code predict" minmax(0, 1fr) / minmax(0, var(--wide)) minmax(0, 1fr); }
+[data-layout="right"] .work[data-predict="ask"] { grid-template: "predict code" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, var(--wide)); }
+/* What it should print is the answer, and an error would tell too much too soon. */
+.work[data-predict] .check, .work[data-predict="watch"] .problem, .work[data-predict="ask"] .code-note { display: none; }
+
+.predict { grid-area: predict; display: grid; min-width: 0; min-height: 0; overflow: auto; padding: 24px 40px; background: radial-gradient(circle, var(--dot) 1px, transparent 1.4px) 12px 12px / var(--square) var(--square); }
+.predict-inner { width: min(620px, 100%); margin: auto; display: grid; gap: 14px; animation: rise 420ms var(--ease) backwards; }
+.predict-title { font-size: clamp(2.25rem, 4.4vw, 3.5rem); line-height: 1.06; font-weight: 700; text-wrap: balance; }
+.predict-text { color: var(--muted); font-size: 18px; }
+.predict form { display: grid; justify-items: start; gap: 16px; }
+.predict-answer { width: 100%; min-height: 148px; max-height: 46dvh; padding: 16px 20px; border: 1px solid var(--hair); border-radius: 18px; background: var(--well); color: var(--ink); caret-color: var(--accent); font-size: 18px; font-weight: 550; line-height: 1.6; resize: none; field-sizing: content; box-shadow: var(--lift); }
+.predict-answer:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 75%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.predict .button-main { height: 46px; padding: 0 24px; }
+.predict .button-main::before { display: none; }
+.predict-ask { width: 100%; }
+.predict-ask label { font-size: var(--t16); font-weight: 650; }
+.predict-ask .ask-row { width: 100%; }
+.predict-ask .button { height: 40px; background: var(--pad); }
+.predict-watch { justify-self: start; margin-left: -14px; color: var(--muted); }
+
+/* The answer beside what was printed */
+.work[data-predict] .printed-side { background: var(--panel); }
+.guess { width: 100%; border-collapse: separate; border-spacing: 0 3px; table-layout: fixed; font-family: var(--code); font-size: 15px; }
+.guess th { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 0 8px 3px; color: var(--muted); font-family: var(--words); font-size: 13px; font-weight: 600; text-align: left; }
+.guess th:first-child { width: 30px; }
+.guess td { padding: 4px 8px; background: var(--pad); font-weight: 600; line-height: 22px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guess td:first-child { border-radius: 9px 0 0 9px; }
+.guess td:last-child { border-radius: 0 9px 9px 0; }
+.guess .is-waiting td { background: color-mix(in srgb, var(--pad) 45%, transparent); }
+.guess .is-waiting td:nth-child(2) { color: var(--muted); }
+.guess-sign::after { content: ""; display: block; width: 8px; height: 8px; margin: 7px auto 0; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 26%, transparent); }
+.is-right .guess-sign::after { width: 6px; height: 11px; margin-top: 3px; border-radius: 0; border: solid var(--ok); border-width: 0 2.5px 2.5px 0; box-shadow: none; transform: rotate(42deg); }
+.is-wrong .guess-sign::after { width: 11px; height: 11px; margin-top: 6px; border-radius: 0; background: linear-gradient(45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--bad) 43% 57%, transparent 57%); box-shadow: none; }
+.guess .is-wrong td { background: color-mix(in srgb, var(--bad) 13%, var(--pad)); }
+.guess mark { border-radius: 4px; background: color-mix(in srgb, var(--bad) 34%, transparent); color: inherit; }
+.guess td:last-child mark { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+
+/* How it went. It floats over the bottom of the drawing area, which can scroll clear of it. */
+.result { position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 54px 14px 20px; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel-solid); box-shadow: var(--lift); }
+.result::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px; border-radius: 0 9px 9px 0; background: var(--tone); box-shadow: 0 0 16px 1px color-mix(in srgb, var(--tone) 70%, transparent); }
+.result { --tone: var(--accent); --panel-solid: var(--surface); }
+.result[data-kind="right"], .result[data-kind="near"] { --tone: var(--ok); }
+.result[data-kind="wrong"] { --tone: var(--bad); }
+.result-said { flex: 1 1 320px; min-width: 0; }
+.result-title { font-size: var(--t20); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.result-text { max-width: 76ch; line-height: 1.45; font-size: 15px; overflow-wrap: anywhere; }
+.result[data-kind="going"] .result-text { color: var(--muted); }
+.result-text:empty, .result.is-small .result-title { display: none; }
+.result.is-small { padding-block: 10px; }
+.result.is-small .result-close { top: 9px; }
+.result-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.result-buttons .button { background: var(--pad); }
+#result-why { min-width: 92px; }
+.result-buttons .button:hover:not(:disabled) { background: var(--pad-up); }
+.result-buttons .result-main { background: var(--ink); color: var(--surface); }
+.result-buttons .result-main:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.result-close { position: absolute; right: 10px; top: 10px; }
+.work:is([data-predict="watch"], [data-predict="done"]) .canvas { padding-bottom: 150px; }
+.cheer { position: absolute; left: 50%; top: 10px; width: 16px; height: 16px; margin-left: -8px; fill: var(--f); pointer-events: none; }
+
 /* --- Dialog --- */
 
 .dialog { width: min(460px, calc(100vw - 32px)); padding: 26px; color: inherit; background: var(--panel); border: 1px solid var(--hair); border-radius: 26px; box-shadow: var(--float); }
@@ -731,6 +802,15 @@ li.CodeMirror-hint-active .suggest-kind { color: inherit; }
   .library-many { display: none; }
   .library-list { padding: 0 8px 12px; }
   .library-item { min-height: 48px; padding: 9px 10px 9px 12px; }
+
+  [data-layout] .work[data-predict="ask"] { grid-template: none; }
+  .predict { grid-area: auto; padding: 14px 10px 24px; }
+  .predict-answer { font-size: var(--t16); }
+  /* In its own place on a phone, above the picture. */
+  .result { position: relative; inset: auto; margin: 6px 6px 10px; order: -1; }
+  .stage:has(.result:not([hidden])) .now { order: -2; }
+  .work[data-predict] .calls { order: 1; } /* the answer is what matters now */
+  .work:is([data-predict="watch"], [data-predict="done"]) .canvas { padding-bottom: var(--square); }
 
   .growth-said { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 14px; }
   .growth-note, .growth-numbers { padding-inline: 18px; }

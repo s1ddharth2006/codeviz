@@ -8,6 +8,7 @@ Paste your own Python, watch it run line by line, and see exactly where it goes 
 
 - Step forwards and backwards, play, or drag along the timeline, which shows every call as a clip
 - Read what each line does in plain words, with its real values: "Is nums[5] equal to 56? It's 23, so no."
+- **Predict** what a program prints, then watch it run beside your answer. It stops where you went wrong and says why
 - **Race** two algorithms on the same numbers, a line of each at a time
 - **Measure how it grows**: run your code on bigger and bigger inputs and see which curve it follows
 - Jump to the step that printed the first wrong character, or to the next time a line runs
@@ -169,6 +170,11 @@ running any of it. `captions.js` puts that together with the recorded values. A 
 the same call, so `if stack.pop() > 3` isn't worked out a second time. If the record doesn't back a caption up, it says
 less, and at worst "About to run line 8". Six ready-made programs also say why, in `purpose.js`. That only shows if the
 function is unchanged and the values fit: a binary search on an unsorted list goes back to the plain captions.
+
+**A wrong prediction is explained by running it.** `mistakes.py` knows dozens of ways that Python is often misread, such as
+thinking that `range(5)` gives 5 too. It changes the program to work that way and runs it. Only if that prints what you
+said does it tell you so, and if it fits just the first few lines, it says that too. If nothing fits, `predict.js` goes
+back through the recorded steps to the one that put the different value there.
 
 **Autocomplete is Jedi, in its own copy of Python.** [Jedi](https://jedi.readthedocs.io) reads the code
 without running it, so it knows your own classes and variables as well as Python's. A separate worker means
